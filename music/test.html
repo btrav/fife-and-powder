@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fife &amp; Powder: music test</title>
+<style>
+  :root { --paper: #F1E6CF; --sheet: #F7EFDC; --ink: #2B2118; --muted: #6B5E4E; --red: #8A2F20; --rule: #9A8A6E; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: 'IM Fell English', Georgia, 'Times New Roman', serif; -webkit-text-size-adjust: 100%; }
+  body { padding: 12px 12px 40px; max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 4px 0 2px; font-weight: normal; letter-spacing: 0.02em; }
+  h2 { font-size: 19px; font-weight: normal; margin: 18px 0 6px; border-bottom: 1px solid var(--rule); padding-bottom: 3px; }
+  p.note { margin: 4px 0 8px; color: var(--muted); font-size: 15px; line-height: 1.35; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  button { font: inherit; font-size: 17px; min-height: 52px; padding: 8px 10px; background: var(--sheet); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 6px; touch-action: manipulation; text-align: left; line-height: 1.15; }
+  button small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  button:active { background: #E9DCBA; }
+  button.on { background: var(--ink); color: var(--paper); }
+  button.on small { color: #E3D1A9; }
+  button.big { width: 100%; font-size: 20px; min-height: 64px; text-align: center; }
+  button.stop { border-color: var(--red); color: var(--red); }
+  .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+  .row label { min-width: 110px; font-size: 17px; }
+  .step { display: flex; align-items: center; gap: 6px; }
+  .step button { width: 52px; text-align: center; font-size: 22px; padding: 0; }
+  .step output { min-width: 64px; text-align: center; font-size: 18px; font-family: 'Times New Roman', Times, serif; }
+  input[type=range] { flex: 1; min-width: 160px; height: 40px; accent-color: var(--ink); }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg button { min-width: 92px; text-align: center; }
+  #status { position: sticky; top: 0; z-index: 2; background: var(--paper); padding: 6px 0; border-bottom: 1px solid var(--rule); display: flex; gap: 10px; align-items: center; font-size: 16px; }
+  #dot { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--ink); flex: none; }
+  #dot.beat { background: var(--ink); }
+  #dot.bar { background: var(--red); border-color: var(--red); }
+  #start { position: fixed; inset: 0; background: rgba(241,230,207,0.97); display: flex; align-items: center; justify-content: center; flex-direction: column; z-index: 5; padding: 24px; text-align: center; }
+  #start button { width: 260px; text-align: center; font-size: 22px; min-height: 72px; }
+</style>
+</head>
+<body>
+<div id="start">
+  <h1>Fife &amp; Powder</h1>
+  <p class="note">Music test. Tap to turn the sound on.<br>(On an iPhone, turn the silent switch off if you hear nothing.)</p>
+  <button id="go">Turn sound on</button>
+</div>
+
+<h1>The corps: listening test</h1>
+<p class="note">Everything here is made by the phone itself, no recordings. Try it on the phone speaker first, then on headphones.</p>
+<div id="status"><span id="dot"></span><span id="pos">Nothing playing</span></div>
+
+<h2>Tunes (fifes and drums)</h2>
+<p class="note">Each starts with a drum roll-off if "Start with a roll-off" is on. Tapping another tune changes over at the next bar line.</p>
+<div class="grid" id="tunes"></div>
+<div class="row"><button id="rolloff" class="on">Start with a roll-off<small>two to four bars of drums first</small></button>
+  <button id="loop" class="on">Keep playing<small>loop the tune</small></button></div>
+
+<h2>Drums only</h2>
+<div class="grid" id="cadences"></div>
+
+<h2>The size of the corps</h2>
+<p class="note">How many players. "Grow" slides from one fife and a tap to the full corps; players join at the next four-bar phrase.</p>
+<div class="row"><label>Grow</label><input type="range" id="intensity" min="0" max="1" step="0.05" value="1"><output id="intOut">full</output></div>
+<div class="row"><label>Fifes</label><div class="step"><button data-k="fifes" data-d="-1">&minus;</button><output id="fifesOut">3</output><button data-k="fifes" data-d="1">+</button></div></div>
+<div class="row"><label>Snare drums</label><div class="step"><button data-k="snares" data-d="-1">&minus;</button><output id="snaresOut">2</output><button data-k="snares" data-d="1">+</button></div></div>
+<div class="row"><label>Bass drum</label><button id="bass" class="on">Bass drum on</button></div>
+<p class="note">The numbers apply when you start a tune. The Grow slider works while it plays.</p>
+
+<h2>Speed</h2>
+<div class="row"><label>Paces a minute</label><div class="step"><button id="tDown">&minus;</button><output id="tempoOut">tune</output><button id="tUp">+</button></div>
+  <button id="tReset">Tune's own speed</button></div>
+
+<h2>Sound of the instruments (A / B)</h2>
+<div class="row"><label>Fife</label><div class="seg" id="timbre">
+  <button data-v="clear" class="on">A: clear</button><button data-v="shrill">B: shrill</button><button data-v="breathy">C: breathy</button></div></div>
+<div class="row"><label>Snare drum</label><div class="seg" id="tuning">
+  <button data-v="rope" class="on">A: deep rope drum</button><button data-v="tight">B: tighter, brighter</button></div></div>
+<div class="row"><label>Street echo</label><button id="slap" class="on">Echo off the houses on</button></div>
+<p class="note">A/B changes are heard from the next tune you start.</p>
+
+<h2>During the game</h2>
+<div class="grid">
+  <button id="battle">Battle over the music<small>cannon and volleys, with the music lowered</small></button>
+  <button id="battleNoDuck">Battle, music not lowered<small>to hear why lowering helps</small></button>
+  <button id="nextStrain">Go to the next part<small>switches strain at the next boundary</small></button>
+  <button id="gate">Gate drum accent<small>a short roll on the next beat</small></button>
+  <button id="distant">Enemy drums far off<small>a quiet second corps</small></button>
+  <button id="stopBar" class="stop">Stop at the end of the bar<small>with a last drum stroke</small></button>
+  <button id="stopNow" class="stop">Stop now<small>fade out</small></button>
+</div>
+
+<h2>Volume</h2>
+<div class="row"><label>Music</label><input type="range" id="vol" min="0" max="1.2" step="0.05" value="0.55"></div>
+<div class="row"><button id="mute">Mute the music</button></div>
+<p class="note" id="info"></p>
+
+<script src="music.js"></script>
+<script src="gamesfx.js"></script>
+<script src="tunes.js"></script>
+<script>
+(function () {
+  'use strict';
+  var ac = null, game = null, st = { rolloff: true, loop: true, fifes: 3, snares: 2, bass: true, tempo: 0, timbre: 'clear', tuning: 'rope', intensity: 1, usedSlider: false, distant: false };
+  var $ = function (id) { return document.getElementById(id); };
+  function audio() {
+    if (ac) { if (ac.state !== 'running') ac.resume(); return true; }
+    try {
+      // iOS 17+: play even with the silent switch on (the default 'ambient' session obeys the switch)
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+      var AC = window.AudioContext || window.webkitAudioContext; ac = new AC();
+      game = FP_GAMESFX.makeEngine(ac);            // the game's own buses, compressor and soft clip
+      FP_MUSIC.init(ac, game.master);
+      FP_MUSIC.prepare('tight');
+      FP_MUSIC.on('beat', onBeat);
+      FP_MUSIC.on('strain', function (e) { lastStrain = e.strain; });
+      setInterval(showPos, 200);
+      document.addEventListener('visibilitychange', function () { if (!ac) return; if (document.hidden) ac.suspend(); else ac.resume(); });
+      $('info').textContent = 'Sample rate ' + ac.sampleRate + ' Hz. Tunes: ' + FP_MUSIC.tunes().length + (typeof FP_TUNES !== 'undefined' && FP_TUNES.patterns ? ' (from tunes.js)' : ' (built-in only)') + '.';
+      return true;
+    } catch (e) { $('info').textContent = 'Sound is not available here.'; return false; }
+  }
+  var lastStrain = '', dotT = null;
+  function onBeat(e) {
+    var d = $('dot'), delay = Math.max(0, (e.time - ac.currentTime) * 1000);
+    setTimeout(function () { d.className = e.beat === 0 ? 'bar' : 'beat'; clearTimeout(dotT); dotT = setTimeout(function () { d.className = ''; }, 110); }, delay);
+  }
+  function showPos() {
+    var p = FP_MUSIC.position();
+    $('pos').textContent = p.playing ? (curTitle + ' — bar ' + (p.bar + 1) + ', beat ' + (p.beat + 1) + ' of ' + p.beatsPerBar + (lastStrain ? ', part ' + lastStrain : '') + ', ' + Math.round(p.bpm) + ' a minute') : 'Nothing playing';
+  }
+  var curTitle = '';
+  function opts(extra) {
+    var o = { timbre: st.timbre, tuning: st.tuning, loop: st.loop, intro: st.rolloff ? 'rolloff' : 'none', bass: st.bass, maxFifes: 4, maxSnares: 3 };
+    if (st.usedSlider) o.intensity = st.intensity; else { o.fifes = st.fifes; o.snares = st.snares; }
+    if (st.tempo) o.tempo = st.tempo;
+    for (var k in extra) o[k] = extra[k];
+    return o;
+  }
+  // tunes
+  var tunes = FP_MUSIC.tunes();
+  tunes.forEach(function (t) {
+    var b = document.createElement('button');
+    b.innerHTML = t.title + '<small>' + t.meter + ', ' + t.bpm + ' a minute' + (t.builtin ? ', stand-in' : '') + '</small>';
+    b.onclick = function () { if (!audio()) return; lastStrain = ''; curTitle = t.title; FP_MUSIC.play(t.id, opts()); };
+    $('tunes').appendChild(b);
+  });
+  // cadences: the historian's patterns if present, else the built-in ones
+  var cads = [];
+  if (typeof FP_TUNES !== 'undefined' && FP_TUNES.patterns) Object.keys(FP_TUNES.patterns).forEach(function (k) { cads.push({ id: k, title: k, note: FP_TUNES.patterns[k].note || '', meter: FP_TUNES.patterns[k].meter }); });
+  var NAMES = { street24: 'Street beat 2/4', street68: 'Street beat 6/8', rollOff: 'Roll-off', longRoll: 'The long roll', toArms: 'To arms', victory: 'Victory flourish', gate: 'Gate accent', parley: 'Parley',
+                rolloff: 'Roll-off', longroll: 'The long roll', toarms: 'To arms', flourish: 'Flourish' };
+  if (!cads.length) ['street24', 'street68', 'rolloff', 'longroll', 'toarms', 'flourish'].forEach(function (k) { cads.push({ id: k, title: k, note: '', meter: FP_MUSIC.CADENCES[k].meter }); });
+  cads.forEach(function (c) {
+    var b = document.createElement('button');
+    var loops = /^street/.test(c.id) || /^Loop/.test(c.note);
+    b.innerHTML = (NAMES[c.id] || c.id) + '<small>' + c.meter + (loops ? ', repeats' : ', plays once') + '</small>';
+    b.onclick = function () { if (!audio()) return; curTitle = NAMES[c.id] || c.id; lastStrain = ''; var o = opts({ intro: 'none' }); delete o.loop; if (!o.intensity) o.fifes = 0; FP_MUSIC.cadence(c.id, o); };
+    $('cadences').appendChild(b);
+  });
+  function toggle(id, key, onText, offText) { var b = $(id); b.onclick = function () { st[key] = !st[key]; b.classList.toggle('on', st[key]); if (onText) b.firstChild.textContent = st[key] ? onText : offText; if (key === 'slap' && ac) FP_MUSIC.slap(st.slap); }; }
+  st.slap = true;
+  toggle('rolloff', 'rolloff'); toggle('loop', 'loop'); toggle('bass', 'bass', 'Bass drum on', 'Bass drum off'); toggle('slap', 'slap', 'Echo off the houses on', 'Echo off the houses off');
+  // corps size
+  Array.prototype.forEach.call(document.querySelectorAll('.step button[data-k]'), function (b) {
+    b.onclick = function () { var k = b.getAttribute('data-k'), d = +b.getAttribute('data-d'); st[k] = Math.max(k === 'fifes' ? 1 : 0, Math.min(k === 'fifes' ? 4 : 3, st[k] + d)); $(k + 'Out').textContent = st[k]; st.usedSlider = false; };
+  });
+  function intLabel(x) { return x < 0.2 ? 'one fife, a tap' : x < 0.4 ? 'one fife, drum' : x < 0.6 ? 'two fifes, bass' : x < 0.85 ? 'two fifes, two drums' : x < 0.97 ? 'full' : 'full + extra'; }
+  $('intensity').oninput = function () { st.intensity = +this.value; st.usedSlider = true; $('intOut').textContent = intLabel(st.intensity); if (ac) FP_MUSIC.setIntensity(st.intensity); };
+  $('intOut').textContent = intLabel(1);
+  // tempo
+  function tempoShow() { $('tempoOut').textContent = st.tempo ? st.tempo : 'tune'; }
+  function tempoBy(d) { var p = FP_MUSIC.position(); var base = st.tempo || (p.playing ? Math.round(p.bpm) : 116); st.tempo = Math.max(60, Math.min(160, base + d)); tempoShow(); if (ac) FP_MUSIC.setTempo(st.tempo); }
+  $('tDown').onclick = function () { tempoBy(-4); }; $('tUp').onclick = function () { tempoBy(4); };
+  $('tReset').onclick = function () { st.tempo = 0; tempoShow(); };
+  // A/B
+  function seg(id, key) { Array.prototype.forEach.call($(id).querySelectorAll('button'), function (b) { b.onclick = function () { st[key] = b.getAttribute('data-v'); Array.prototype.forEach.call($(id).querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); }); }; }); }
+  seg('timbre', 'timbre'); seg('tuning', 'tuning');
+  // game moments
+  function battle(duck) {
+    if (!audio()) return;
+    var t = ac.currentTime + 0.1, S = FP_GAMESFX.playSound;
+    if (duck) FP_MUSIC.duck(0.7, 5.5);
+    var seq = [[0, 'cannon', {}], [0.6, 'volley', { n: 30, lane: 1 }], [1.3, 'volleyEnemy', { lane: 0 }], [2.1, 'cannonEnemy', { pan: -0.5 }], [2.5, 'volleyBig', {}], [3.4, 'cannon', { pan: 0.5 }], [3.9, 'volley', { n: 20, lane: 2 }], [4.6, 'volleyEnemy', { lane: 1 }]];
+    seq.forEach(function (s) { setTimeout(function () { S(game, s[1], ac.currentTime + 0.02, s[2]); }, s[0] * 1000); });
+    void t;
+  }
+  $('battle').onclick = function () { battle(true); };
+  $('battleNoDuck').onclick = function () { battle(false); };
+  $('nextStrain').onclick = function () { if (audio()) FP_MUSIC.nextStrain(); };
+  $('gate').onclick = function () { if (audio()) FP_MUSIC.accent('gate'); };
+  $('distant').onclick = function () { if (!audio()) return; st.distant = !st.distant; this.classList.toggle('on', st.distant); if (st.distant) FP_MUSIC.distant('street68', { tuning: 'tight', tempo: 100 }); else FP_MUSIC.stopDistant(); };
+  $('stopBar').onclick = function () { if (audio()) FP_MUSIC.stop({ atBarEnd: true, ending: 'cutoff', fade: 0.3 }); };
+  $('stopNow').onclick = function () { if (audio()) { FP_MUSIC.stop({ atBarEnd: false, fade: 0.6 }); FP_MUSIC.stopDistant({ fade: 0.6 }); st.distant = false; $('distant').classList.remove('on'); } };
+  $('vol').oninput = function () { if (ac) FP_MUSIC.setVolume(+this.value); };
+  $('mute').onclick = function () { if (!audio()) return; var m = FP_MUSIC.mute(); this.classList.toggle('on', m); this.textContent = m ? 'Music muted (tap for sound)' : 'Mute the music'; };
+  $('go').onclick = function () { audio(); $('start').style.display = 'none'; };
+})();
+</script>
+</body>
+</html>

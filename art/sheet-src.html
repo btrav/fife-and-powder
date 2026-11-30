@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fife &amp; Powder: ink-and-paper asset sheet</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap">
+<style>
+  body { margin: 0; background: #F1E6CF; color: #2B2118; font-family: 'IM Fell English', Georgia, serif; }
+  .wrap { width: 1240px; margin: 0 auto; padding: 24px 20px 60px; }
+  h1 { font-weight: normal; font-size: 34px; margin: 0 0 2px; }
+  h2 { font-family: 'IM Fell English SC', Georgia, serif; font-weight: normal; font-size: 20px; letter-spacing: 2px; margin: 34px 0 8px; border-bottom: 3px double #2B2118; padding-bottom: 4px; }
+  p.note { font-style: italic; font-size: 15px; margin: 4px 0 10px; max-width: 980px; }
+  canvas { display: block; }
+  .row { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
+  .cap { font-size: 13px; font-style: italic; margin-top: 4px; }
+  .gray { filter: grayscale(1); }
+  .scene { box-shadow: 0 0 0 1.5px #2B2118; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Fife &amp; Powder</h1>
+  <p class="note">Ink-and-paper asset kit. Everything below is drawn by <b>assets.js</b> (global FP_ART) in canvas 2D: no images. Friends face up and right (back view, dark head); foes face down and left (front view, pale face, light crossbelts). Both sides wear the v6 cocked hat: a deep dark triangle, one corner to the camera, pale tape V.</p>
+
+  <h2>Figures: three levels of detail, both sides</h2>
+  <p class="note">Columns per LOD: walk frame 1, walk frame 2, firing, fallen. Large 30 px, medium 16 px, small 9 px. Top: 1x. Below: 2x. Right: the same 1x grid in grayscale.</p>
+  <div class="row"><div><canvas id="figs1"></canvas></div><div><canvas id="figsG" class="gray"></canvas><div class="cap">grayscale test, 1x</div></div></div>
+  <div class="row" style="margin-top:12px"><canvas id="figs2"></canvas></div>
+
+  <h2>Animation</h2>
+  <p class="note">Battle cycles as filmstrips, ours above theirs. Infantry: stand, aim, fire, reload. Cavalry: gallop1, gallop2, charge. Cannons with crew: ram, fire, recoil 0 / 0.5 / 1. Large, then Medium, then all twelve frames at Small (1x and 4x). Right: live loops. Bottom: battle effects.</p>
+  <div class="row"><canvas id="anim"></canvas><div><canvas id="animLive"></canvas><div class="cap">live loops (Large, Medium, Small)</div></div></div>
+  <canvas id="animFx" style="margin-top:10px"></canvas>
+
+  <h2>Small LOD in mass: the counts from the line-up</h2>
+  <p class="note">Blocks at the counts of scene (b), 1x and grayscale. The silhouettes: Infantry = upright stroke with a hat, Cavalry = wide body on legs, Cannons = ring with a barrel. Foes mirror the facing; both wear the cocked hat (foes show a pale face under it).</p>
+  <div class="row"><canvas id="mass"></canvas><canvas id="massG" class="gray"></canvas></div>
+  <p class="note">"Smaller when numbers are higher": the same lane at 8, 20 and 54 soldiers chooses its LOD from the count (lodForCount).</p>
+  <canvas id="ladder"></canvas>
+
+  <h2>Troop icons</h2>
+  <p class="note">16 px and 28 px, on paper, on type-coloured chips, as seals, and in a HUD line.</p>
+  <canvas id="icons"></canvas>
+
+  <h2>Markers</h2>
+  <canvas id="marks"></canvas>
+
+  <h2>Gates</h2>
+  <p class="note">Every gate form shows the troop icon beside its "+N": the hanging signboard (march), the building-front doorway (draft screen) and the "Your road" chips (icon at 16 px). A star marks a drafted gate.</p>
+  <canvas id="gates"></canvas>
+
+  <h2>Buildings</h2>
+  <p class="note">Solid houses: a street front at true proportions, a receding end wall in shadow, a roof that slopes back with overhang, ridge and thickness, two-faced chimneys, projecting dormers, window and door reveals, a foundation line and a cast shadow. Light from the upper left.</p>
+  <canvas id="builds"></canvas>
+
+  <h2>Grounds and effects</h2>
+  <canvas id="grounds"></canvas>
+
+  <h2>Scenes at phone size (390 x 844)</h2>
+  <div class="row">
+    <div><canvas id="sceneA" class="scene"></canvas><div class="cap">(a) the march</div></div>
+    <div><canvas id="sceneB" class="scene"></canvas><div class="cap">(b) the line-up</div></div>
+    <div><canvas id="sceneC" class="scene"></canvas><div class="cap">(c) mid-battle</div></div>
+  </div>
+</div>
+<script>
+/*ASSETS*/
+</script>
+<script>
+(function () {
+'use strict';
+var A = FP_ART, C = A.COLORS, F = A.FONT, FSC = A.FONT_SC, DPR = window.devicePixelRatio || 1;
+var TYPES = ['inf', 'cav', 'gun'], NAMES = { inf: 'Infantry', cav: 'Cavalry', gun: 'Cannons' };
+
+function mk(id, w, h) {
+  var c = document.getElementById(id);
+  c.width = Math.round(w * DPR); c.height = Math.round(h * DPR);
+  c.style.width = w + 'px'; c.style.height = h + 'px';
+  var g = c.getContext('2d'); g.scale(DPR, DPR);
+  g.fillStyle = C.paper; g.fillRect(0, 0, w, h);
+  return g;
+}
+function txt(g, s, x, y, size, col, align, font, ital) {
+  g.font = (ital ? 'italic ' : '') + size + 'px ' + (font || F);
+  g.fillStyle = col || C.ink; g.textAlign = align || 'left'; g.textBaseline = 'alphabetic';
+  g.fillText(s, x, y);
+}
+
+// ---------------- figures grid ----------------
+function figGrid(g, k, ox, oy, labels) {
+  var sizes = [30, 16, 9], colW = [[48, 64], [28, 36], [18, 24]];
+  var poses = [['stand', 0], ['stand', 1], ['fire', 0], ['fallen', 0]];
+  var rowH = [60 * k, 0];
+  var x0 = ox + (labels ? 92 : 8) * k, y = oy + 18 * k;
+  if (labels) {
+    var lx = x0;
+    for (var l = 0; l < 3; l++) {
+      txt(g, ['Large 30', 'Medium 16', 'Small 9'][l], lx, oy + 12 * k, 12 * k, C.muted, 'left', FSC);
+      lx += colW[l][0] * k * 4 + 14 * k;
+    }
+  }
+  for (var t = 0; t < 3; t++) for (var sd = 0; sd < 2; sd++) {
+    var cy = y + 30 * k;
+    if (labels) txt(g, NAMES[TYPES[t]] + (sd ? ', foe' : ', friend'), ox + 4, cy + 4 * k, 12 * k, sd ? C.redDk : C.blue, 'left', F, true);
+    var x = x0;
+    for (var l2 = 0; l2 < 3; l2++) {
+      for (var p = 0; p < 4; p++) {
+        var cw = colW[l2][TYPES[t] === 'inf' ? 0 : 1] * k;
+        A.sprite(g, TYPES[t], x + colW[l2][0] * k / 2, cy, sizes[l2] * k, { side: sd, pose: poses[p][0], frame: poses[p][1], dpr: DPR });
+        x += colW[l2][0] * k;
+      }
+      x += 14 * k;
+    }
+    y += 50 * k;
+  }
+}
+(function () {
+  var g = mk('figs1', 640, 330); figGrid(g, 1, 0, 0, true);
+  var gg = mk('figsG', 560, 330); figGrid(gg, 1, -80, 0, false);
+  var g2 = mk('figs2', 1200, 640); figGrid(g2, 2, 0, 0, true);
+  // big crew gun showcase on the 2x sheet
+  txt(g2, 'with crew', 1080, 40, 13, C.muted, 'center', F, true);
+  A.cannon(g2, 1080, 110, 60, { side: 0, crew: true });
+  A.cannon(g2, 1080, 220, 60, { side: 1, crew: true });
+  A.cannon(g2, 1080, 330, 60, { side: 0, crew: true, pose: 'fire' });
+})();
+
+
+// ---------------- animation ----------------
+var CYC = [
+  { t: 'inf', f: [{ pose: 'stand' }, { pose: 'aim' }, { pose: 'fire' }, { pose: 'reload' }], label: ['stand', 'aim', 'fire', 'reload'] },
+  { t: 'cav', f: [{ pose: 'gallop1' }, { pose: 'gallop2' }, { pose: 'charge' }], label: ['gallop1', 'gallop2', 'charge'] },
+  { t: 'gun', f: [{ pose: 'ram', crew: true }, { pose: 'fire', crew: true }, { crew: true, recoil: 0 }, { crew: true, recoil: 0.5 }, { crew: true, recoil: 1 }], label: ['ram', 'fire', 'recoil 0', 'recoil 0.5', 'recoil 1'] }
+];
+function fopts(fr, side, lod) { var o = { side: side, lod: lod, dpr: DPR }; for (var k in fr) o[k] = fr[k]; return o; }
+(function () {
+  var g = mk('anim', 900, 600), y = 18, sizes = [34, 17], lods = [0, 1], cw = [[50, 58, 74], [26, 32, 40]];
+  for (var L = 0; L < 2; L++) {
+    txt(g, L ? 'Medium 17' : 'Large 34', 10, y, 12, C.muted, 'left', FSC); y += 8;
+    for (var sd = 0; sd < 2; sd++) {
+      var x = 70, rowH = L ? 34 : 60, cy = y + rowH * 0.55;
+      txt(g, sd ? 'theirs' : 'ours', 10, cy + 4, 12, sd ? C.redDk : C.blue, 'left', F, true);
+      for (var c = 0; c < 3; c++) {
+        var cyc = CYC[c];
+        for (var i = 0; i < cyc.f.length; i++) {
+          A.sprite(g, cyc.t, x + cw[L][c] / 2, cy, sizes[L], fopts(cyc.f[i], sd, lods[L]));
+          if (!L && !sd) txt(g, cyc.label[i], x + cw[L][c] / 2, y - 1, 10, C.muted, 'center', F, true);
+          x += cw[L][c];
+        }
+        x += 14;
+      }
+      y += rowH + (L ? 4 : 14);
+    }
+    y += 10;
+  }
+  // Small: all twelve frames in a row, 1x then 4x
+  txt(g, 'Small 9: the twelve frames in a row', 10, y + 4, 12, C.muted, 'left', FSC); y += 18;
+  for (sd = 0; sd < 2; sd++) {
+    var xx = 70;
+    for (c = 0; c < 3; c++) for (i = 0; i < CYC[c].f.length; i++) { A.sprite(g, CYC[c].t, xx, y + 8 + sd * 18, 9, fopts(CYC[c].f[i], sd, 2)); xx += c === 2 ? 16 : 13; }
+  }
+  y += 50;
+  for (sd = 0; sd < 2; sd++) {
+    xx = 70;
+    for (c = 0; c < 3; c++) for (i = 0; i < CYC[c].f.length; i++) {
+      g.save(); g.imageSmoothingEnabled = false;
+      var tmp = document.createElement('canvas'); tmp.width = 20 * DPR; tmp.height = 16 * DPR; var tg = tmp.getContext('2d'); tg.scale(DPR, DPR);
+      A.sprite(tg, CYC[c].t, 10, 9, 9, fopts(CYC[c].f[i], sd, 2));
+      g.drawImage(tmp, xx - 40, y + sd * 64, 80, 64); g.restore();
+      xx += 66;
+    }
+  }
+})();
+(function () {
+  var W = 300, H = 600, c = document.getElementById('animLive');
+  c.width = W * DPR; c.height = H * DPR; c.style.width = W + 'px'; c.style.height = H + 'px';
+  var g = c.getContext('2d'), tick = 0;
+  function frame() {
+    g.setTransform(DPR, 0, 0, DPR, 0, 0); g.fillStyle = C.paper; g.fillRect(0, 0, W, H);
+    var y = 50;
+    for (var L = 0; L < 3; L++) {
+      var size = [34, 17, 9][L];
+      for (var sd = 0; sd < 2; sd++) {
+        for (var cc = 0; cc < 3; cc++) {
+          var cyc = CYC[cc], fr = cyc.f[tick % cyc.f.length];
+          A.sprite(g, cyc.t, 50 + cc * 90, y, size, fopts(fr, sd, L));
+        }
+        y += [70, 40, 26][L];
+      }
+      y += 16;
+    }
+    tick++;
+  }
+  frame(); setInterval(frame, 260);
+})();
+(function () {
+  var g = mk('animFx', 1200, 170), x = 40, i;
+  function lab(s, xx) { txt(g, s, xx, 160, 12, C.muted, 'center', F, true); }
+  // volley: tracers
+  A.field(g, 0, 10, 220, { h: 140, lanes: [110], laneW: 200 });
+  for (i = 0; i < 9; i++) A.sprite(g, 'inf', 30 + i * 18, 130, 16, { side: 0, pose: i % 2 ? 'fire' : 'aim', dpr: DPR });
+  for (i = 0; i < 8; i++) A.tracer(g, 36 + i * 19 + (i % 3), 70 - (i % 3) * 14, 6, { dx: 0.05, dy: -1 });
+  A.smokeBank(g, 105, 104, 170, { h: 14, t: 0.05 });
+  lab('volley: aim / fire + tracers', 110);
+  // ball in flight with ground shadow, then strike
+  x = 250;
+  A.ball(g, x + 40, 40, 7, { dx: 0.3, dy: -1 }); A.ballShadow(g, x + 52, 120, 12, { h: 0.9 });
+  A.ball(g, x + 80, 80, 7, { dx: 0.3, dy: -1 }); A.ballShadow(g, x + 84, 120, 12, { h: 0.4 });
+  A.strike(g, x + 130, 120, 22, { t: 0.1, dx: 0.3, dy: -1 }); A.strike(g, x + 190, 120, 22, { t: 0.6, dx: 0.3, dy: -1, seed: 8 });
+  lab('ball, ground shadow, strike t 0.1 / 0.6', x + 110);
+  // cannon blast handing over to the smoke bank
+  x = 520;
+  for (i = 0; i < 4; i++) {
+    var bx = x + 40 + i * 120, t = [0, 0.35, 0.7, 1][i];
+    A.sprite(g, 'gun', bx - 18, 110, 30, { side: 0, crew: true, pose: i === 0 ? 'fire' : 'stand', recoil: [0, 0.6, 1, 1][i], dpr: DPR });
+    A.cannonBlast(g, bx + 10, 98, 46, { angle: -0.2, t: t });
+    if (i === 3) A.smokeBank(g, bx + 18, 92, 70, { h: 20, t: 0.3, seed: 5 });
+    txt(g, 't ' + t, bx, 30, 11, C.muted, 'center', F, true);
+  }
+  lab('cannonBlast t 0 / 0.35 / 0.7 / 1, then smokeBank', x + 220);
+})();
+
+// ---------------- blocks ----------------
+function block(g, type, n, cx, fy, side, lod, width, opts) {
+  opts = opts || {};
+  var sp = A.SPACING[type][lod], size = A.LOD_SIZE[lod], per = Math.max(1, Math.floor(width / sp[0]));
+  var dir = side ? -1 : 1, out = [];
+  for (var k = 0; k < n; k++) {
+    var row = Math.floor(k / per), col = k % per, inRow = Math.min(per, n - row * per);
+    var x = cx + (col - (inRow - 1) / 2) * sp[0] + (row % 2 ? sp[0] * 0.25 : 0);
+    var y = fy + dir * row * sp[1];
+    out.push([x, y]);
+  }
+  // draw back rows first
+  var order = out.map(function (p, i) { return i; });
+  order.sort(function (a, b) { return out[a][1] - out[b][1]; });
+  for (var i = 0; i < order.length; i++) {
+    var p = out[order[i]], pose = 'stand', fr = (order[i] + (opts.t || 0)) % 2;
+    if (opts.fallen && opts.fallen(order[i])) pose = 'fallen';
+    else if (opts.fire && opts.fire(order[i])) pose = 'fire';
+    A.sprite(g, type, p[0] + (opts.dx ? opts.dx(order[i]) : 0), p[1] + (opts.dy ? opts.dy(order[i]) : 0), size, { side: side, lod: lod, pose: pose, frame: fr, dpr: DPR });
+  }
+  var rows = Math.ceil(n / per);
+  return { top: Math.min(fy, fy + dir * (rows - 1) * sp[1]), bot: Math.max(fy, fy + dir * (rows - 1) * sp[1]), pts: out };
+}
+function massPanel(id, w, h) {
+  var g = mk(id, w, h);
+  A.field(g, 0, 0, w, { h: h, lanes: [70, 190, 310], laneW: 104 });
+  var e = [['inf', 54], ['cav', 30], ['gun', 11]], f = [['gun', 20], ['inf', 50], ['cav', 9]];
+  for (var l = 0; l < 3; l++) {
+    block(g, e[l][0], e[l][1], [70, 190, 310][l], 70, 1, 2, 100);
+    block(g, f[l][0], f[l][1], [70, 190, 310][l], 120, 0, 2, 100);
+    txt(g, NAMES[e[l][0]] + ' ' + e[l][1], [70, 190, 310][l], 14, 12, C.redDk, 'center', FSC);
+    txt(g, NAMES[f[l][0]] + ' ' + f[l][1], [70, 190, 310][l], h - 8, 12, C.ink, 'center', FSC);
+  }
+}
+massPanel('mass', 380, 200); massPanel('massG', 380, 200);
+(function () {
+  var g = mk('ladder', 1200, 150);
+  var counts = [8, 20, 54], x = 90;
+  for (var i = 0; i < 3; i++) {
+    var lod = A.lodForCount(counts[i]);
+    A.field(g, x - 60, 10, 120, { h: 130, lanes: [60], laneW: 112 });
+    block(g, 'inf', counts[i], x, 40, 0, lod, 108);
+    block(g, 'inf', counts[i], x + 160, 110, 1, lod, 108);
+    txt(g, counts[i] + ' soldiers: ' + ['large', 'medium', 'small'][lod], x + 80, 146, 13, C.ink, 'center', F, true);
+    x += 400;
+  }
+})();
+
+// ---------------- icons ----------------
+(function () {
+  var g = mk('icons', 1200, 150), x = 20, t, i;
+  txt(g, '16 px', 20, 20, 12, C.muted, 'left', FSC); txt(g, '28 px', 120, 20, 12, C.muted, 'left', FSC);
+  for (t = 0; t < 3; t++) {
+    A.icon(g, 30, 44 + t * 34, 16, { type: TYPES[t] });
+    A.icon(g, 70, 44 + t * 34, 16, { type: TYPES[t], color: C.ink });
+    A.icon(g, 134, 44 + t * 34, 28, { type: TYPES[t] });
+    A.icon(g, 174, 44 + t * 34, 28, { type: TYPES[t], color: C.ink });
+  }
+  txt(g, 'on chips', 230, 20, 12, C.muted, 'left', FSC);
+  for (t = 0; t < 3; t++) {
+    var col = A.TYPE_COLOR[TYPES[t]];
+    g.fillStyle = col; g.fillRect(232, 34 + t * 34, 22, 22);
+    A.icon(g, 243, 45 + t * 34, 16, { type: TYPES[t], color: C.paper, bg: col });
+    g.fillRect(266, 28 + t * 34, 34, 34);
+    A.icon(g, 283, 45 + t * 34, 28, { type: TYPES[t], color: C.paper, bg: col });
+    g.fillStyle = C.redDk; g.fillRect(312, 34 + t * 34, 22, 22);
+    A.icon(g, 323, 45 + t * 34, 16, { type: TYPES[t], color: C.paper, bg: C.redDk });
+  }
+  txt(g, 'as seals', 360, 20, 12, C.muted, 'left', FSC);
+  for (t = 0; t < 3; t++) { A.icon(g, 380, 45 + t * 34, 28, { type: TYPES[t], ring: true }); A.icon(g, 420, 45 + t * 34, 20, { type: TYPES[t], ring: true }); }
+  // HUD line
+  txt(g, 'HUD line at 360 px', 470, 20, 12, C.muted, 'left', FSC);
+  g.fillStyle = C.paper; g.fillRect(470, 30, 360, 64); g.strokeStyle = C.ink; g.lineWidth = 1; g.strokeRect(470.5, 30.5, 360, 64);
+  var hx = 480;
+  for (t = 0; t < 3; t++) {
+    A.icon(g, hx + 9, 50, 18, { type: TYPES[t] });
+    txt(g, String([22, 8, 4][t]), hx + 22, 57, 20, A.TYPE_COLOR[TYPES[t]]);
+    hx += 62;
+  }
+  txt(g, 'Their line, 95', 480, 85, 14, C.redDk, 'left', F, true);
+  A.roadChip(g, 640, 80, 20, { type: 'cav', n: 30, filled: true, plain: true });
+  // enlarged for inspection
+  txt(g, '16 px icons at 4x', 880, 20, 12, C.muted, 'left', FSC);
+  for (t = 0; t < 3; t++) A.icon(g, 910 + t * 96, 80, 64, { type: TYPES[t] });
+})();
+
+// ---------------- markers ----------------
+(function () {
+  var g = mk('marks', 1200, 130), kinds = ['strong', 'even', 'weak', 'open'], x = 40, i;
+  for (i = 0; i < 4; i++) {
+    A.seal(g, x, 52, 52, { kind: kinds[i] });
+    A.seal(g, x + 50, 60, 26, { kind: kinds[i] });
+    txt(g, kinds[i].charAt(0).toUpperCase() + kinds[i].slice(1), x + 20, 110, 15, A.COLORS[{ strong: 'green', even: 'muted', weak: 'redDk', open: 'redDk' }[kinds[i]]], 'center', FSC);
+    x += 120;
+  }
+  A.outnumbered(g, x, 52, 28); A.outnumbered(g, x + 34, 56, 16); txt(g, 'outnumbered', x + 14, 110, 14, C.redDk, 'center', F, true); x += 110;
+  A.star(g, x, 52, 30); A.star(g, x + 34, 56, 16); txt(g, 'drafted', x + 14, 110, 14, C.ink, 'center', F, true); x += 100;
+  A.flag(g, x, 52, 50, { side: 0 }); A.flag(g, x + 44, 56, 28, { side: 0, frame: 1 }); txt(g, 'flank won', x + 20, 110, 14, C.ink, 'center', F, true); x += 110;
+  A.arrow(g, x + 40, 56, 90, { angle: -0.6 }); A.arrow(g, x + 120, 56, 60, { angle: -Math.PI / 2, color: C.redDk }); txt(g, 'ground arrows', x + 80, 110, 14, C.ink, 'center', F, true);
+})();
+
+// ---------------- gates ----------------
+(function () {
+  var g = mk('gates', 1200, 300), t;
+  txt(g, 'Signboards (march)', 20, 20, 13, C.muted, 'left', FSC);
+  for (t = 0; t < 3; t++) {
+    var x = 90 + t * 124;
+    g.fillStyle = 'rgba(43,33,24,0.14)'; g.fillRect(x - 74, 30, 8, 110);
+    A.signboard(g, x + 2, 90, 84, { type: TYPES[t], n: [7, 10, 1][t], hang: 'left', drafted: t === 0 });
+  }
+  A.signboard(g, 140, 220, 56, { type: 'cav', n: 10, hang: 'right' });
+  A.signboard(g, 230, 225, 40, { type: 'gun', n: 1, hang: 'left' });
+  txt(g, 'at 84, 56 and 40 px', 300, 230, 13, C.ink, 'left', F, true);
+  txt(g, 'Doorways (draft screen)', 420, 20, 13, C.muted, 'left', FSC);
+  for (t = 0; t < 3; t++) A.doorway(g, 470 + t * 100, 104, 76, { type: TYPES[t], n: [7, 10, 1][t], drafted: t === 1 });
+  A.doorway(g, 470, 230, 52, { type: 'inf', n: 4 });
+  A.doorway(g, 540, 236, 40, { type: 'gun', n: 2 });
+  txt(g, '"Your road" chips (22 px, icon 16 px)', 760, 20, 13, C.muted, 'left', FSC);
+  var row = [['inf', 1], ['inf', 4], ['inf', 7], ['cav', 2], ['cav', 10], ['cav', 5], ['gun', 1], ['gun', 2]], cx = 770;
+  for (var i = 0; i < row.length; i++) {
+    var o = { type: row[i][0], n: row[i][1], filled: i === 2 || i === 5 };
+    var w = A.roadChip(g, 0, 0, 22, { type: o.type, n: o.n, measure: true });
+    if (cx + w > 1190) { cx = 770; }
+    A.roadChip(g, cx + w / 2, 50 + (i > 4 ? 34 : 0), 22, o);
+    cx += w + 6; if (i === 4) cx = 770;
+  }
+  txt(g, 'filled = just drafted', 770, 130, 13, C.ink, 'left', F, true);
+  // draft card mock using the doorway
+  g.strokeStyle = C.ink; g.lineWidth = 1.5; g.strokeRect(770.5, 150.5, 360, 84);
+  A.doorway(g, 812, 192, 62, { type: 'cav', n: 5 });
+  txt(g, 'Stable Yard', 860, 186, 22, C.ink);
+  txt(g, 'A +5 cavalry gate', 860, 208, 15, C.ochreDk, 'left', F, true);
+})();
+
+// ---------------- buildings ----------------
+(function () {
+  var g = mk('builds', 1200, 590), kinds = ['brick', 'clap', 'tavern', 'shop'], i;
+  txt(g, 'Right side of the street (front lit)', 20, 18, 13, C.muted, 'left', FSC);
+  txt(g, 'Left side of the street (front in half tone)', 20, 254, 13, C.muted, 'left', FSC);
+  for (var row = 0; row < 2; row++) for (i = 0; i < kinds.length; i++) {
+    var ox = 20 + i * 240, oy = 24 + row * 236, cw = 230, ch = 196;
+    g.save(); g.beginPath(); g.rect(ox, oy, cw, ch); g.clip(); g.translate(ox, oy);
+    var cam = A.streetCam(cw, ch, { hy: -40, vx: row ? cw - 10 : 10, y0: ch - 8, half: 50, D: 1, dz: 2.2 });
+    var o = { kind: kinds[i], side: row ? -1 : 1, x0: 2.3, z0: 0.6, h: kinds[i] === 'clap' ? 1.6 : 1.45 };
+    A.houseShadow(g, cam, o); A.house(g, cam, o);
+    g.restore();
+    txt(g, kinds[i], ox + cw / 2, oy + ch + 12, 13, C.muted, 'center', F, true);
+  }
+  // the hall at the street's end
+  g.save(); g.beginPath(); g.rect(980, 24, 210, 420); g.clip(); g.translate(980, 24);
+  var hc = A.streetCam(210, 420, { hy: -60, vx: 105, y0: 400, half: 46, D: 3, dz: 2.2 });
+  A.hall(g, hc, { z0: 2.0, h: 1.5 });
+  g.restore();
+  txt(g, 'hall (street end): portico projects, roof recedes', 1085, 460, 12, C.muted, 'center', F, true);
+  // flat elevations, kept for cards and icons
+  txt(g, 'Flat elevations (true proportions, for cards)', 20, 506, 13, C.muted, 'left', FSC);
+  var x = 20, fl = ['brick', 'clap', 'tavern', 'shop', 'yard', 'hall'];
+  for (i = 0; i < fl.length; i++) { var sz = 64, w = sz / (1 + 0.6) * A.building.aspect(fl[i]); A.building(g, x + w / 2, 550, sz, { kind: fl[i] }); x += w + 26; }
+})();
+
+// ---------------- grounds & effects ----------------
+(function () {
+  var g = mk('grounds', 1200, 300);
+  g.save(); g.beginPath(); g.rect(20, 10, 200, 280); g.clip();
+  A.paper(g, 20, 10, 200, { h: 280 });
+  A.street(g, 20, 10, 200, { h: 280, hy: 60, half: 80 }); g.restore();
+  g.strokeStyle = C.ink; g.strokeRect(20.5, 10.5, 200, 280);
+  A.paper(g, 240, 10, 200, { h: 280 });
+  A.field(g, 240, 10, 200, { h: 280, lanes: [35, 100, 165], laneW: 56 });
+  g.strokeRect(240.5, 10.5, 200, 280);
+  A.paper(g, 460, 10, 160, { h: 130, seed: 5 }); g.strokeRect(460.5, 10.5, 160, 130);
+  txt(g, 'paper + vignette', 540, 158, 13, C.muted, 'center', F, true);
+  A.fog(g, 540, 220, 120, { h: 60, q: true }); txt(g, 'fog (hidden column)', 540, 290, 13, C.muted, 'center', F, true);
+  var fx = 680, lab = function (s) { txt(g, s, fx, 120, 13, C.muted, 'center', F, true); fx += 100; };
+  A.smoke(g, fx - 20, 60, 30, { t: 0.1 }); A.smoke(g, fx + 18, 56, 30, { t: 0.6, seed: 4 }); lab('musket smoke');
+  A.ball(g, fx, 60, 8, { dx: 0.4, dy: -1 }); lab('cannon ball');
+  A.blast(g, fx, 60, 34, { angle: -0.5 }); lab('muzzle blast');
+  A.hit(g, fx - 16, 60, 26, { t: 0 }); A.hit(g, fx + 18, 60, 26, { t: 0.5 }); lab('hit pop');
+  A.dust(g, fx, 62, 34, { t: 0.2 }); lab('dust');
+  // effects at real battle scale against small figures
+  A.field(g, 680, 150, 500, { h: 140, lanes: [100, 260, 420], laneW: 120 });
+  block(g, 'inf', 22, 780, 270, 0, 2, 100, { fire: function (i) { return i < 11 && i % 3 === 0; } });
+  block(g, 'cav', 14, 780, 185, 1, 2, 100);
+  A.smokeBank(g, 780, 254, 96, { h: 15, t: 0.25, seed: 3 });
+  A.dust(g, 760, 200, 20, {}); A.dust(g, 800, 196, 18, { seed: 8 });
+  block(g, 'gun', 6, 940, 270, 0, 2, 100, { fire: function (i) { return i === 1; } });
+  A.ball(g, 950, 210, 5, { dx: 0.1, dy: -1 });
+  block(g, 'inf', 20, 940, 185, 1, 2, 100, { fallen: function (i) { return i % 4 === 1; } });
+  A.hit(g, 935, 184, 16, { t: 0.2 });
+  block(g, 'cav', 9, 1100, 230, 0, 2, 100); block(g, 'gun', 6, 1100, 185, 1, 2, 100, { fallen: function (i) { return i < 4; } });
+  A.flag(g, 1150, 230, 26, {});
+  txt(g, 'effects at battle scale', 930, 296, 13, C.muted, 'center', F, true);
+})();
+
+// ================= SCENES =================
+var W = 390, H = 844;
+function header(g, title, right, sub) {
+  g.fillStyle = C.paper; g.fillRect(0, 0, W, sub ? 96 : 76);
+  txt(g, title, 18, 40, 26, C.ink);
+  txt(g, right, W - 18, 38, 14, C.ink, 'right', FSC);
+  if (sub) sub(g);
+  var y = sub ? 96 : 76;
+  g.fillStyle = C.ink; g.fillRect(0, y - 6, W, 1.5); g.fillRect(0, y - 1.5, W, 1.5);
+}
+function hudCounts(g, y, army) {
+  var x = 18;
+  for (var t = 0; t < 3; t++) {
+    A.icon(g, x + 9, y - 6, 18, { type: TYPES[t] });
+    txt(g, NAMES[TYPES[t]] + ' ' + army[t], x + 22, y, 16, A.TYPE_COLOR[TYPES[t]]);
+    g.font = '16px ' + F; x += 30 + g.measureText(NAMES[TYPES[t]] + ' ' + army[t]).width;
+  }
+}
+
+// ---- (a) march ----
+(function () {
+  var g = mk('sceneA', W, H);
+  A.paper(g, 0, 0, W, { h: H });
+  var cam = A.streetCam(W, H, { hy: 252, vx: 195, y0: H, half: 150, D: 1, dz: 2.2 });
+  A.street(g, 0, 0, W, { h: H, cam: cam, scroll: 0.31, far: 30, fence: false });
+  var endD = 4.1, endZ = endD * 2.2;
+  // lay out each side: houses of true proportions, separated by yards, fences and trees
+  var items = [];
+  function side(sd, list) {
+    var z = -0.7;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      if (it.gap) {
+        if (it.fence) items.push({ t: 'fence', sd: sd, x: it.fx || 1.7, zA: z + 0.05, zB: z + it.gap - 0.05, z: z });
+        if (it.tree) items.push({ t: 'tree', X: sd * (it.tx || 2.3), z: z + it.gap * 0.5, r: it.tree, zs: z + it.gap * 0.5 });
+        z += it.gap; continue;
+      }
+      var o = { kind: it.k, side: sd, x0: it.x0 || 1.75, z0: z, h: it.h, depth: it.d };
+      items.push({ t: 'house', o: o, z: z });
+      z += it.h * A.building.aspect(it.k);
+    }
+  }
+  side(-1, [{ k: 'brick', h: 1.7, x0: 1.75 }, { gap: 0.9, fence: 1, fx: 1.7, tree: 0.42, tx: 1.48 }, { k: 'tavern', h: 1.45, x0: 2.0 }, { gap: 1.1, fence: 1, fx: 1.7, tree: 0.4, tx: 1.48 },
+    { k: 'clap', h: 1.6, x0: 1.8 }, { gap: 0.4 }, { k: 'shop', h: 1.45, x0: 1.72 }, { gap: 0.9, tree: 0.36, tx: 1.48 }, { k: 'brick', h: 1.65, x0: 1.9 }]);
+  side(1, [{ k: 'shop', h: 1.55, x0: 1.78 }, { gap: 1.1, fence: 1, fx: 1.7, tree: 0.45, tx: 1.48 }, { k: 'clap', h: 1.75, x0: 1.95 }, { gap: 0.45 },
+    { k: 'brick', h: 1.7, x0: 1.75 }, { gap: 1.0, fence: 1, fx: 1.7, tree: 0.38, tx: 1.48 }, { k: 'tavern', h: 1.4, x0: 1.9 }, { gap: 0.5 }, { k: 'clap', h: 1.5, x0: 1.8 }]);
+  // the hall at the street's end, then shadows, then everything far to near
+  A.hall(g, cam, { z0: endZ + 2.6, h: 1.55 });
+  for (var i = 0; i < items.length; i++) if (items[i].t === 'house' && items[i].z < endZ + 2) A.houseShadow(g, cam, items[i].o);
+  items.sort(function (a, b) { return b.z - a.z; });
+  for (i = 0; i < items.length; i++) {
+    var it = items[i];
+    if (it.z > endZ + 2) continue;
+    if (it.t === 'house') A.house(g, cam, it.o);
+    else if (it.t === 'fence') A.fence(g, cam, it.sd, it.x, it.zA, it.zB);
+    else A.tree(g, cam, it.X, it.z, it.r);
+  }
+  // enemy at the far end: fog on two columns, the cavalry column seen
+  for (var i = 0; i < 12; i++) {
+    var p = cam.pt(-0.3 + (i % 6) * 0.12, endD + Math.floor(i / 6) * 0.3);
+    A.sprite(g, 'cav', p[0], p[1] - 5, 10, { side: 1, lod: 2, frame: i % 2 });
+  }
+  var fp = cam.pt(-0.72, endD), fp2 = cam.pt(0.72, endD);
+  A.fog(g, fp[0] - 6, fp[1] - 4, 44, { h: 22, q: true, seed: 3 });
+  A.fog(g, fp2[0] + 6, fp2[1] - 4, 44, { h: 22, q: true, seed: 9 });
+  // gate pair hanging from brackets on the two walls
+  var gd = 1.0, XW = 1.75, gl = cam.pt(-0.82, gd, 0.95), gr = cam.pt(0.82, gd, 0.95);
+  var wl = cam.pt(-XW, gd, 0.95), wr = cam.pt(XW, gd, 0.95), bw = 78, by = gl[1] - bw * 0.3 - bw * 0.2;
+  g.strokeStyle = C.ink; g.lineWidth = 2.6;
+  g.beginPath(); g.moveTo(wl[0], by); g.lineTo(gl[0] - bw * 0.7, by); g.moveTo(wr[0], by); g.lineTo(gr[0] + bw * 0.7, by); g.stroke();
+  A.signboard(g, gl[0], gl[1], bw, { type: 'inf', n: 7, hang: 'left', drafted: true });
+  A.signboard(g, gr[0], gr[1], bw, { type: 'gun', n: 2, hang: 'right' });
+  // the army: 16 Infantry, 8 Cavalry, 6 Cannons
+  var units = [], r;
+  var rows = [[0.62, 'inf', [-0.36, -0.18, 0, 0.18, 0.36]], [0.5, 'inf', [-0.45, -0.27, -0.09, 0.09, 0.27, 0.45]], [0.39, 'inf', [-0.36, -0.18, 0, 0.18, 0.36]],
+    [0.56, 'cav', [-0.78, 0.78]], [0.42, 'cav', [-0.8, 0.8]], [0.28, 'cav', [-0.78, -0.27, 0.27, 0.78]], [0.17, 'gun', [-0.62, 0, 0.62]], [0.06, 'gun', [-0.6, 0, 0.6]]];
+  for (r = 0; r < rows.length; r++) for (i = 0; i < rows[r][2].length; i++) units.push([rows[r][1], rows[r][2][i], rows[r][0], r * 7 + i]);
+  units.sort(function (a, b) { return b[2] - a[2]; });
+  for (i = 0; i < units.length; i++) {
+    var u = units[i], pp = cam.pt(u[1], u[2]), size = 0.2 * cam.half * pp[2] * (u[0] === 'gun' ? 1.05 : 1);
+    A.sprite(g, u[0], pp[0], pp[1] - size * 0.48, size, { side: 0, frame: u[3] % 2, crew: u[0] === 'gun' && i % 3 === 0 });
+  }
+  // HUD
+  header(g, 'The Courthouse', 'Street IV of VI', function (g) {
+    hudCounts(g, 66, [16, 8, 6]);
+  });
+  g.fillStyle = C.paper; g.fillRect(0, 96, W, 36);
+  txt(g, 'Their line, 95', 18, 120, 15, C.redDk, 'left', F, true);
+  g.strokeStyle = C.redDk; g.lineWidth = 1; g.setLineDash([3, 3]);
+  g.strokeRect(140.5, 104.5, 40, 22); g.strokeRect(300.5, 104.5, 40, 22); g.setLineDash([]);
+  txt(g, '?', 160, 121, 17, C.redDk, 'center'); txt(g, '?', 320, 121, 17, C.redDk, 'center');
+  A.roadChip(g, 240, 115, 22, { type: 'cav', n: 30, filled: true, plain: true });
+  g.fillStyle = C.ink; g.fillRect(0, 131, W, 1);
+})();
+
+// ---- (b) line-up and (c) battle share a field ----
+var LX = [69, 195, 321], LW = 112, FE = 262, FP = 430;
+function fieldBase(g) {
+  A.paper(g, 0, 0, W, { h: H, seed: 2 });
+  A.field(g, 0, 104, W, { h: 500, lanes: LX, laneW: LW });
+}
+(function () {
+  var g = mk('sceneB', W, H);
+  fieldBase(g);
+  var e = [['inf', 54], ['cav', 30], ['gun', 11]], f = [['gun', 20], ['inf', 50], null];
+  var lod = A.lodForCount(54);
+  for (var l = 0; l < 3; l++) {
+    var b = block(g, e[l][0], e[l][1], LX[l], FE, 1, lod, LW - 10);
+    txt(g, NAMES[e[l][0]] + ' ' + e[l][1], LX[l], b.top - 12, 15, C.redDk, 'center', FSC);
+    if (f[l]) {
+      var bb = block(g, f[l][0], f[l][1], LX[l], FP, 0, lod, LW - 10);
+      txt(g, NAMES[f[l][0]] + ' ' + f[l][1], LX[l], bb.bot + 24, 16, A.TYPE_COLOR[f[l][0]], 'center');
+    }
+  }
+  // empty lane slot
+  g.strokeStyle = C.ink; g.lineWidth = 1.5; g.setLineDash([5, 5]); g.strokeRect(LX[2] - 40.5, FP - 8.5, 80, 50); g.setLineDash([]);
+  txt(g, 'empty', LX[2], FP + 22, 15, C.ink, 'center', F, true);
+  // seals
+  var sy = 342;
+  A.seal(g, LX[0], sy, 50, { kind: 'strong' }); A.outnumbered(g, LX[0] + 30, sy - 18, 18);
+  txt(g, 'Strong', LX[0], sy + 44, 16, C.green, 'center', FSC); txt(g, 'outnumbered', LX[0], sy + 61, 13, C.redDk, 'center', F, true);
+  A.seal(g, LX[1], sy, 50, { kind: 'strong' }); txt(g, 'Strong', LX[1], sy + 44, 16, C.green, 'center', FSC);
+  A.seal(g, LX[2], sy, 50, { kind: 'open' }); txt(g, 'Open', LX[2], sy + 44, 16, C.redDk, 'center', FSC); txt(g, 'holds 2.5 s', LX[2], sy + 61, 13, C.ink, 'center', F, true);
+  // reserve box with an arrow to the open lane
+  var rx = 120, ry = 556, rw = 150, rh = 76;
+  A.arrow(g, 300, 520, 70, { angle: -1.0 });
+  g.fillStyle = C.paper; g.fillRect(rx, ry, rw, rh);
+  g.strokeStyle = C.green; g.lineWidth = 2.5; g.setLineDash([9, 6]); g.strokeRect(rx, ry, rw, rh); g.setLineDash([]);
+  txt(g, 'Reserve · Cavalry 9', rx + rw / 2, ry + 20, 14, C.green, 'center', FSC);
+  block(g, 'cav', 9, rx + rw / 2, ry + 44, 0, lod, rw - 20);
+  // header
+  header(g, 'Form your line', 'Street IV of VI', function (g) {
+    txt(g, 'Drag a block to another lane, or to the reserve.', 18, 70, 15, C.ink, 'left', F, true);
+  });
+  // fight button
+  g.fillStyle = C.redDk; g.fillRect(60, H - 112, W - 120, 68);
+  g.strokeStyle = C.ink; g.lineWidth = 3; g.strokeRect(60, H - 112, W - 120, 68);
+  g.strokeStyle = C.paper; g.lineWidth = 1.5; g.strokeRect(68, H - 104, W - 136, 52);
+  txt(g, 'Fight', W / 2, H - 66, 32, C.paper, 'center', FSC);
+})();
+
+(function () {
+  var g = mk('sceneC', W, H);
+  fieldBase(g);
+  var lod = 2, i;
+  // lane 1: our Cannons 20 shell their Infantry 54 coming down
+  var bE = block(g, 'inf', 54, LX[0], FE + 52, 1, lod, LW - 10, { fallen: function (i) { return i < 11 ? i % 3 === 0 : i % 5 === 2; }, fire: function (i) { return i >= 11 && i < 22 && i % 4 === 1; }, dx: function (i) { return (hash(i) - 0.5) * 3; }, dy: function (i) { return (hash(i + 3) - 0.5) * 3; } });
+  block(g, 'gun', 20, LX[0], FP, 0, lod, LW - 10, { fire: function (i) { return i === 2 || i === 5; } });
+  A.ball(g, LX[0] - 14, 360, 6, { dx: 0.05, dy: -1 }); A.ball(g, LX[0] + 22, 330, 6, { dx: -0.08, dy: -1 });
+  A.hit(g, LX[0] - 18, FE + 50, 20, { t: 0.1 }); A.hit(g, LX[0] + 30, FE + 40, 16, { t: 0.5 });
+  A.smokeBank(g, LX[0], FP - 18, 96, { h: 16, t: 0.25, seed: 2 });
+  // lane 2: our Infantry 50 fire into their Cavalry 30 charging
+  block(g, 'cav', 30, LX[1], FE + 92, 1, lod, LW - 10, { fallen: function (i) { return i % 4 === 0; }, frame: 1, t: 1, dx: function (i) { return (hash(i * 2) - 0.5) * 4; } });
+  for (i = 0; i < 5; i++) A.dust(g, LX[1] - 44 + i * 22, FE + 102, 18, { t: 0.2 + 0.1 * (i % 3), seed: i * 3 });
+  block(g, 'inf', 50, LX[1], FP - 8, 0, lod, LW - 10, { fire: function (i) { return i < 11 && i % 2 === 0; }, fallen: function (i) { return i === 3 || i === 8 || i === 15; } });
+  A.smokeBank(g, LX[1], FP - 24, 104, { h: 18, t: 0.2, seed: 11 });
+  A.smokeBank(g, LX[0] + 8, FE + 64, 70, { h: 12, t: 0.5, seed: 21 });
+  A.hit(g, LX[1] - 20, FE + 96, 16, { t: 0.2 }); A.hit(g, LX[1] + 26, FE + 90, 16, { t: 0.4 });
+  // lane 3: the reserve Cavalry 9 has run down their Cannons 11 — flank won
+  block(g, 'gun', 11, LX[2], FE, 1, lod, LW - 10, { fallen: function (i) { return true; } });
+  block(g, 'cav', 9, LX[2], FE + 40, 0, lod, LW - 20);
+  A.dust(g, LX[2] - 20, FE + 52, 20, { t: 0.3 }); A.dust(g, LX[2] + 18, FE + 50, 20, { t: 0.5, seed: 9 });
+  A.flag(g, LX[2] + 6, FE - 52, 40, { side: 0 });
+  txt(g, 'Flank won', LX[2], FE - 82, 15, C.green, 'center', FSC);
+  // header + timer
+  header(g, 'The fight', 'Street IV of VI', function (g) {
+    txt(g, 'Four seconds left.', 18, 70, 15, C.ink, 'left', F, true);
+  });
+  g.strokeStyle = C.ink; g.lineWidth = 1.5; g.strokeRect(60.5, 650.5, 270, 12);
+  g.fillStyle = C.ink; g.fillRect(63, 653, 270 * 0.4 - 4, 7);
+  for (i = 1; i < 10; i++) { g.fillRect(60 + i * 27, 646, 1, 4); }
+  txt(g, '4 s', 342, 662, 14, C.ink, 'left', F, true);
+  // live counts
+  txt(g, 'Infantry 31', LX[0], 132, 14, C.redDk, 'center', FSC);
+  txt(g, 'Cavalry 19', LX[1], 132, 14, C.redDk, 'center', FSC);
+  txt(g, 'Cannons 0', LX[2], 132, 14, C.redDk, 'center', FSC);
+  txt(g, 'Cannons 20', LX[0], 520, 15, C.charcoal, 'center'); txt(g, 'Infantry 47', LX[1], 520, 15, C.blue, 'center'); txt(g, 'Cavalry 9', LX[2], 520, 15, C.ochreDk, 'center');
+})();
+function hash(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+})();
+</script>
+</body>
+</html>
