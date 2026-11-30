@@ -631,7 +631,7 @@ var FP_MUSIC = (function () {
                    gain: ac.createGain(), fifeBus: ac.createGain(), drumBus: ac.createGain(), voices: [], drummers: [], stopP: Infinity, ended: false,
                    changes: [], doneP: -Infinity, sources: [] };
       song.gain.connect(opts._far ? farIn : volG); song.fifeBus.connect(song.gain); song.drumBus.connect(song.gain);
-      song.fifeBus.gain.value = 0.3; song.drumBus.gain.value = 0.36;
+      song.fifeBus.gain.value = 0.3 * (typeof opts.fifeLevel === 'number' ? opts.fifeLevel : 1); song.drumBus.gain.value = 0.36;   // opts.fifeLevel: fifes louder or softer against the drums
       // fife part
       song.fife = def.fife ? parseAbc(def.fife, def.key, def.meter) : null;
       if (song.fife && !song.fife.events.length) song.fife = null;

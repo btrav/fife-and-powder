@@ -1081,6 +1081,7 @@
   // and long tails; the sub layers are there for headphones only. Each sound is one "event" (however many
   // nodes it uses); at most MAX_EVENTS sound at once, newer ones are dropped. A cannon ducks the musket bus.
   var MAX_EVENTS = 10;
+  var MUSKET_LEVEL = 1.0;   // musket bus level (was 0.8): the owner asked for slightly more sound from the muskets
   function makeEngine(ac) {
     var E = { ac: ac, ends: [] }, sr = ac.sampleRate, i;
     function buf(sec, fill) { var n = Math.floor(sr * sec), bb = ac.createBuffer(1, n, sr), d = bb.getChannelData(0); fill(d, n); return bb; }
@@ -1098,7 +1099,7 @@
     E.master.connect(comp); comp.connect(clip); clip.connect(ac.destination);
     E.verb = ac.createConvolver(); E.verb.buffer = ir;
     var vg = ac.createGain(); vg.gain.value = 0.35; E.verb.connect(vg); vg.connect(E.master);
-    E.musket = ac.createGain(); E.musket.gain.value = 0.8; E.musket.connect(E.master);
+    E.musket = ac.createGain(); E.musket.gain.value = MUSKET_LEVEL; E.musket.connect(E.master);
     E.cannon = ac.createGain(); E.cannon.gain.value = 0.9; E.cannon.connect(E.master);
     E.ui = ac.createGain(); E.ui.gain.value = 0.32; E.ui.connect(E.master);
     E.sat = ac.createWaveShaper();
@@ -1163,7 +1164,7 @@
     }
     var send = E.ac.createGain(); send.gain.value = enemy ? 0.5 : 0.3; body.g.connect(send); send.connect(E.verb);
     // duck the muskets under the shot
-    E.musket.gain.setTargetAtTime(0.4, t, 0.01); E.musket.gain.setTargetAtTime(0.8, t + 0.25, 0.15);
+    E.musket.gain.setTargetAtTime(MUSKET_LEVEL * 0.5, t, 0.01); E.musket.gain.setTargetAtTime(MUSKET_LEVEL, t + 0.25, 0.15);
   }
   // MUSKET: a low bandpassed burst (250-450 Hz, ~0.18 s) + a short lock snap (3 kHz, 10 ms) + a body that drops
   // 180 -> 70 Hz in 75 ms + a quiet lowpassed tail (~0.35 s). p = pitch factor, g = level.
@@ -1270,7 +1271,7 @@
   function musicLive() { return mus.on && !muted && !document.hidden; }
   function mvol(k) { var v = MUS.volume && MUS.volume[k]; if (typeof v === 'number') MUSIC.setVolume(v); }
   function corpsOpts(o) {
-    o = o || {}; o.timbre = MUS.timbre || 'clear'; o.tuning = MUS.tuning || 'rope'; o.maxFifes = 4; o.maxSnares = 3;
+    o = o || {}; o.timbre = MUS.timbre || 'clear'; o.tuning = MUS.tuning || 'rope'; o.maxFifes = MUS.maxFifes || 4; o.maxSnares = 3; if (typeof MUS.fifeLevel === 'number') o.fifeLevel = MUS.fifeLevel;
     return o;
   }
   function musicInit() {

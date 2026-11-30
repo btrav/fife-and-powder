@@ -142,6 +142,8 @@ var FP_DATA = {
   music: {
     timbre: 'clear',        // fife voice: 'clear' | 'shrill' | 'breathy'
     tuning: 'rope',         // snare: 'rope' (deep rope-tension field drum) | 'tight'
+    fifeLevel: 0.7,         // fifes against the drums (1 = engine default); lowered after the owner found the fifes tiring
+    maxFifes: 3,            // most fifes in the full corps (1-4)
     volume: { title: 0.38, march: 0.45, lineup: 0.42, battle: 0.55, result: 0.5, victory: 0.48, crier: 0.35 },
     title: 'chester',
     streets: ['roadToBoston', 'whiteCockade', 'welcomeHereAgain', 'successfulCampaign', 'roadToBoston', 'yankeeDoodle'],
@@ -4347,7 +4349,7 @@ var FP_MUSIC = (function () {
                    gain: ac.createGain(), fifeBus: ac.createGain(), drumBus: ac.createGain(), voices: [], drummers: [], stopP: Infinity, ended: false,
                    changes: [], doneP: -Infinity, sources: [] };
       song.gain.connect(opts._far ? farIn : volG); song.fifeBus.connect(song.gain); song.drumBus.connect(song.gain);
-      song.fifeBus.gain.value = 0.3; song.drumBus.gain.value = 0.36;
+      song.fifeBus.gain.value = 0.3 * (typeof opts.fifeLevel === 'number' ? opts.fifeLevel : 1); song.drumBus.gain.value = 0.36;   // opts.fifeLevel: fifes louder or softer against the drums
       // fife part
       song.fife = def.fife ? parseAbc(def.fife, def.key, def.meter) : null;
       if (song.fife && !song.fife.events.length) song.fife = null;
@@ -6053,6 +6055,7 @@ var FP_MUSIC = (function () {
   // and long tails; the sub layers are there for headphones only. Each sound is one "event" (however many
   // nodes it uses); at most MAX_EVENTS sound at once, newer ones are dropped. A cannon ducks the musket bus.
   var MAX_EVENTS = 10;
+  var MUSKET_LEVEL = 1.0;   // musket bus level (was 0.8): the owner asked for slightly more sound from the muskets
   function makeEngine(ac) {
     var E = { ac: ac, ends: [] }, sr = ac.sampleRate, i;
     function buf(sec, fill) { var n = Math.floor(sr * sec), bb = ac.createBuffer(1, n, sr), d = bb.getChannelData(0); fill(d, n); return bb; }
@@ -6070,7 +6073,7 @@ var FP_MUSIC = (function () {
     E.master.connect(comp); comp.connect(clip); clip.connect(ac.destination);
     E.verb = ac.createConvolver(); E.verb.buffer = ir;
     var vg = ac.createGain(); vg.gain.value = 0.35; E.verb.connect(vg); vg.connect(E.master);
-    E.musket = ac.createGain(); E.musket.gain.value = 0.8; E.musket.connect(E.master);
+    E.musket = ac.createGain(); E.musket.gain.value = MUSKET_LEVEL; E.musket.connect(E.master);
     E.cannon = ac.createGain(); E.cannon.gain.value = 0.9; E.cannon.connect(E.master);
     E.ui = ac.createGain(); E.ui.gain.value = 0.32; E.ui.connect(E.master);
     E.sat = ac.createWaveShaper();
@@ -6135,7 +6138,7 @@ var FP_MUSIC = (function () {
     }
     var send = E.ac.createGain(); send.gain.value = enemy ? 0.5 : 0.3; body.g.connect(send); send.connect(E.verb);
     // duck the muskets under the shot
-    E.musket.gain.setTargetAtTime(0.4, t, 0.01); E.musket.gain.setTargetAtTime(0.8, t + 0.25, 0.15);
+    E.musket.gain.setTargetAtTime(MUSKET_LEVEL * 0.5, t, 0.01); E.musket.gain.setTargetAtTime(MUSKET_LEVEL, t + 0.25, 0.15);
   }
   // MUSKET: a low bandpassed burst (250-450 Hz, ~0.18 s) + a short lock snap (3 kHz, 10 ms) + a body that drops
   // 180 -> 70 Hz in 75 ms + a quiet lowpassed tail (~0.35 s). p = pitch factor, g = level.
@@ -6242,7 +6245,7 @@ var FP_MUSIC = (function () {
   function musicLive() { return mus.on && !muted && !document.hidden; }
   function mvol(k) { var v = MUS.volume && MUS.volume[k]; if (typeof v === 'number') MUSIC.setVolume(v); }
   function corpsOpts(o) {
-    o = o || {}; o.timbre = MUS.timbre || 'clear'; o.tuning = MUS.tuning || 'rope'; o.maxFifes = 4; o.maxSnares = 3;
+    o = o || {}; o.timbre = MUS.timbre || 'clear'; o.tuning = MUS.tuning || 'rope'; o.maxFifes = MUS.maxFifes || 4; o.maxSnares = 3; if (typeof MUS.fifeLevel === 'number') o.fifeLevel = MUS.fifeLevel;
     return o;
   }
   function musicInit() {

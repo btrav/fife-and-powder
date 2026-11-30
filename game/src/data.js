@@ -105,6 +105,8 @@ var FP_DATA = {
   music: {
     timbre: 'clear',        // fife voice: 'clear' | 'shrill' | 'breathy'
     tuning: 'rope',         // snare: 'rope' (deep rope-tension field drum) | 'tight'
+    fifeLevel: 0.7,         // fifes against the drums (1 = engine default); lowered after the owner found the fifes tiring
+    maxFifes: 3,            // most fifes in the full corps (1-4)
     volume: { title: 0.38, march: 0.45, lineup: 0.42, battle: 0.55, result: 0.5, victory: 0.48, crier: 0.35 },
     title: 'chester',
     streets: ['roadToBoston', 'whiteCockade', 'welcomeHereAgain', 'successfulCampaign', 'roadToBoston', 'yankeeDoodle'],
