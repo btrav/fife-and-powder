@@ -649,8 +649,12 @@ var FP_LOGIC = (function () {
           }
           addPuff(b, u.x, u.y + dir * 5, u.side);
           b.events.volley++;
-          if (rng() < P.hit[tg.type] * ipk) damage(b, u, tg, 1);
+          var MD = b.mods && b.mods[u.side];
+          var ph = P.hit[tg.type] * ipk;
+          if (MD) ph *= (MD.infHit || 1) * (tg.type === 'cav' ? MD.infVsCav || 1 : 1);
+          if (rng() < ph) damage(b, u, tg, 1);
           u.cd = (P.reload + rng() * 0.08) * ipk;
+          if (MD && MD.infReload) u.cd *= MD.infReload;
         } else if (u.cd < 0) u.cd = 0;
       } else if (u.type === 'cav') {
         var C = BT.cav;
@@ -673,7 +677,9 @@ var FP_LOGIC = (function () {
         } else {
           u.cd -= dt;
           if (u.cd <= 0) {
-            if (rng() < C.hit[e.type] * ipk) { damage(b, u, e, C.dmg[e.type]); addSlash(b, (u.x + e.x) / 2, (u.y + e.y) / 2); }
+            var MC = b.mods && b.mods[u.side], pc = C.hit[e.type] * ipk;
+            if (MC && e.type === 'art' && MC.cavVsArt) pc *= MC.cavVsArt;
+            if (rng() < pc) { damage(b, u, e, C.dmg[e.type]); addSlash(b, (u.x + e.x) / 2, (u.y + e.y) / 2); }
             u.cd = (C.reload + rng() * 0.1) * ipk;
           }
         }
@@ -696,6 +702,8 @@ var FP_LOGIC = (function () {
           if (aim.hp <= 0 || bx2 * bx2 + by2 * by2 < A.minRange * A.minRange) aim = ne;
           fireBall(b, u, aim);
           u.cd = (A.reload + rng() * 0.3) * ipk;
+          var MA = b.mods && b.mods[u.side];
+          if (MA && MA.artReload) u.cd *= MA.artReload;
         }
       }
     }
@@ -717,7 +725,8 @@ var FP_LOGIC = (function () {
         ball.k++;
         if (ipk === 1 || rng() < ipk) damage(b, ball.owner, v, BT.art.ballDmg);
         if (ball.k >= 2) b.events.bigHit++;
-        if (ball.k >= BT.art.ballKills) { ball.alive = false; break; }
+        var MB = b.mods && b.mods[ball.side];
+        if (ball.k >= BT.art.ballKills + (MB && MB.ballKills ? MB.ballKills : 0)) { ball.alive = false; break; }
       }
     }
     fxStep(b, dt, fxDt);
@@ -822,6 +831,7 @@ var FP_LOGIC = (function () {
     var b = makeBattle();
     if (opts.pace > 0) b.pace = opts.pace;
     resetBattle(b, geom, rng);
+    b.mods = opts.mods ? [opts.mods, null] : null;   // upgrades: the player's side only
     var SDT = 1 / (60 * b.pace);   // the game's step: one simulation step per 60 Hz frame
     placeEnemy(b, enemyOf(theirs));
     placeOurs(b, mine, !!opts.reserve);
@@ -1232,6 +1242,157 @@ var FP_LOGIC = (function () {
     }
   }
 
+
+  // ---------- campaigns, gate kinds and upgrades (data in FP_DATA; one code path for the game and the bots) ----------
+  // A campaign is data: FP_DATA.campaigns[] { id, stages, startArmy, starterDeck, featured, music, ... }. Applying one
+  // swaps those into the live data object (FP_DATA.stages etc.), so the rest of the game and the bots read the same
+  // fields as before. Williamsburg is the first entry and points at the original arrays: applying it restores them.
+  function findCampaign(D, id) {
+    var C = (D && D.campaigns) || [];
+    for (var i = 0; i < C.length; i++) if (C[i].id === id) return C[i];
+    return null;
+  }
+  function upgradeById(D, id) {
+    var U = (D && D.upgrades) || [];
+    for (var i = 0; i < U.length; i++) if (U[i].id === id) return U[i];
+    return null;
+  }
+  // the battle modifiers of a set of upgrade ids (null when none changes the battle): see FP_DATA.upgrades[].mods
+  function upgradeMods(D, ids) {
+    var M = null;
+    for (var i = 0; ids && i < ids.length; i++) {
+      var u = upgradeById(D, ids[i]);
+      if (!u || !u.mods) continue;
+      M = M || {};
+      for (var k in u.mods) if (Object.prototype.hasOwnProperty.call(u.mods, k)) {
+        var v = u.mods[k];
+        if (k === 'ballKills') M[k] = (M[k] || 0) + v; else M[k] = (M[k] || 1) * v;
+      }
+    }
+    return M;
+  }
+  // gate kinds open in a campaign: its featured kind, plus those unlocked by campaigns won (never in the tutorial)
+  function kindsFor(camp, unlocked) {
+    var out = [];
+    if (!camp || camp.tutorial) return out;
+    if (camp.featured) out.push(camp.featured);
+    for (var i = 0; unlocked && i < unlocked.length; i++) if (out.indexOf(unlocked[i]) < 0) out.push(unlocked[i]);
+    return out;
+  }
+  // the draft pool (card ids, data order): Williamsburg = draft cards with no set (as always); a campaign = its own
+  // draft cards plus the draft cards of every gate kind open in it
+  function draftPoolOf(D, camp, kinds) {
+    var out = [], cs = D.cards || [];
+    for (var i = 0; i < cs.length; i++) {
+      var c = cs[i];
+      if (!c.draft) continue;
+      if (!camp || camp.tutorial) { if (!c.set) out.push(c.id); continue; }
+      if (c.set === camp.id || (kinds && kinds.indexOf(c.set) >= 0)) out.push(c.id);
+    }
+    return out;
+  }
+  // progress: { won: { id: true }, upgrades: [ids], kinds: [kind ids] }
+  function applyCampaign(D, id, progress) {
+    if (!D._base) D._base = { stages: D.stages, startArmy: D.startArmy, starterDeck: D.starterDeck, stragglers: D.stragglers,
+                              scoutCost: D.scoutCost, streets: D.music && D.music.streets,
+                              minI: D.music && D.music.streetMinIntensity, title: D.music && D.music.title };
+    var B = D._base, camp = findCampaign(D, id) || findCampaign(D, 'williamsburg');
+    var P = progress || {}, ups = camp && !camp.tutorial ? (P.upgrades || []) : [];
+    var kinds = kindsFor(camp, P.kinds || []);
+    D.campaign = camp;
+    D.stages = camp && camp.stages ? camp.stages : B.stages;
+    D.startArmy = camp && camp.startArmy ? camp.startArmy : B.startArmy;
+    D.starterDeck = camp && camp.starterDeck ? camp.starterDeck : B.starterDeck;
+    D.stragglers = B.stragglers; D.scoutCost = B.scoutCost;
+    if (D.music) {
+      D.music.streets = camp && camp.tunes ? camp.tunes : B.streets;
+      D.music.streetMinIntensity = camp && camp.minIntensity ? camp.minIntensity : B.minI;
+    }
+    D.draftPool = draftPoolOf(D, camp, kinds);
+    D.kindsOpen = kinds;
+    D.upgradesOn = ups.slice();
+    D.mods = upgradeMods(D, ups);
+    // the upgrades that are numbers outside the battle
+    var sa = {}, k;
+    for (k in D.startArmy) if (Object.prototype.hasOwnProperty.call(D.startArmy, k)) sa[k] = D.startArmy[k];
+    for (var i = 0; i < ups.length; i++) {
+      var u = upgradeById(D, ups[i]);
+      if (!u) continue;
+      if (u.stragglers) D.stragglers = u.stragglers;
+      if (u.scoutCost !== undefined) D.scoutCost = u.scoutCost;
+      if (u.startAdd) for (k in u.startAdd) sa[k] = (sa[k] || 0) + u.startAdd[k];
+    }
+    if (ups.length) D.startArmy = sa;
+    return camp;
+  }
+  // a stage stands two deep (rear slots, splitting): data flag `deep`, else from street 5 (Williamsburg)
+  function stageDeep(st, index) { return st && st.deep !== undefined ? !!st.deep : index >= 4; }
+
+  // Gate kinds. plus (default): +value of unit. trade: pay `pay` of `from` for `value` of unit (pro rata if short; never
+  // below zero). risk: odds [a, b] = a in b to gain `value`, else lose `lose` (not below zero). mult: unit times
+  // `factor`, gaining at most `cap`. roll (risk only) is a number in [0, 1).
+  function gateResult(army, card, roll) {
+    var a = copyArmy(army), u = card.unit, k = card.kind || 'plus', before = a[u] || 0;
+    var out = { kind: k, unit: u, gained: 0, from: card.from || null, paid: 0, lost: 0, win: true, army: a };
+    if (k === 'trade') {
+      var have = a[card.from] || 0, paid = Math.min(have, count(card.pay));
+      var got = paid >= card.pay ? count(card.value) : Math.round(count(card.value) * paid / Math.max(1, card.pay));
+      a[card.from] = have - paid; out.paid = paid;
+      a = addUnits(a, u, got);
+    } else if (k === 'risk') {
+      var o = card.odds || [1, 2];
+      out.win = num(roll, 0) < o[0] / o[1];
+      if (out.win) a = addUnits(a, u, card.value);
+      else { var l = Math.min(before, count(card.lose)); a[u] = before - l; out.lost = l; }
+    } else if (k === 'mult') {
+      a = addUnits(a, u, Math.min(count(card.cap), before * (Math.max(1, card.factor || 2) - 1)));
+    } else a = addUnits(a, u, card.value);
+    out.gained = Math.max(0, (a[u] || 0) - before);
+    out.army = a;
+    return out;
+  }
+  // expected { gain (of card.unit), cost (soldiers of card.from or of the unit lost) } for an army (bots, helpers)
+  function gateEV(army, card) {
+    var k = card.kind || 'plus', have = (army && army[card.unit]) || 0;
+    if (k === 'trade') { var h = (army && army[card.from]) || 0, p = Math.min(h, card.pay);
+      return { gain: p >= card.pay ? card.value : Math.round(card.value * p / Math.max(1, card.pay)), cost: p, costType: card.from }; }
+    if (k === 'risk') { var q = card.odds[0] / card.odds[1]; return { gain: q * card.value - (1 - q) * Math.min(have, card.lose), cost: 0, costType: null }; }
+    if (k === 'mult') return { gain: Math.min(card.cap, have * ((card.factor || 2) - 1)), cost: 0, costType: null };
+    return { gain: card.value, cost: 0, costType: null };
+  }
+  // the words of a gate: big (at most four characters, on the board with the troop icon), small (under it), line
+  // (the draft card's sentence). names: { inf: 'Infantry', ... }
+  function gateWords(card, names) {
+    var N = function (t) { return (names && names[t]) || t; }, k = card.kind || 'plus', u = N(card.unit);
+    if (k === 'trade') return { big: '+' + card.value, small: '−' + card.pay + ' ' + N(card.from),
+                                line: 'A −' + card.pay + ' ' + N(card.from) + ' +' + card.value + ' ' + u + ' gate' };
+    if (k === 'risk') { var o = card.odds[0] + ' in ' + card.odds[1], r = (card.odds[1] - card.odds[0]) + ' in ' + card.odds[1];
+      return { big: '+' + card.value, small: o + ' · else −' + card.lose,
+               line: 'A risk gate: ' + o + ' +' + card.value + ' ' + u + ', ' + r + ' −' + card.lose }; }
+    if (k === 'mult') return { big: 'x' + (card.factor || 2), small: 'up to +' + card.cap,
+                               line: 'A x' + (card.factor || 2) + ' ' + u + ' gate (up to +' + card.cap + ')' };
+    return { big: '+' + card.value, small: '', line: 'A +' + card.value + ' ' + u + ' gate' };
+  }
+  // which of the player's upgrades bore on a battle's deciding lane (for the reason line): names, or ''
+  function upgradeNote(b, won, D, ids) {
+    if (!b || !b.kills || !ids || !ids.length) return '';
+    var K = b.kills[0], tot = [0, 0, 0], a, v, used = [];
+    for (a = 0; a < 3; a++) tot[a] = K[a][0] + K[a][1] + K[a][2];
+    for (var i = 0; i < ids.length; i++) {
+      var u = upgradeById(D, ids[i]);
+      if (!u || !u.mods) continue;
+      var m = u.mods, n = 0;
+      if (m.infHit || m.infReload) n += tot[0];
+      if (m.infVsCav) n += K[0][1];
+      if (m.artReload || m.ballKills) n += tot[2] * (m.ballKills ? K[2][0] / Math.max(1, tot[2]) : 1);
+      if (m.cavVsArt) n += K[1][2];
+      var all = tot[0] + tot[1] + tot[2];
+      if (n >= Math.max(6, 0.4 * all)) used.push({ name: u.name, n: n });
+    }
+    used.sort(function (p, q) { return q.n - p.n; });
+    return used.slice(0, 1).map(function (x) { return x.name; }).join('');
+  }
+
   var api = {
     battleReport: battleReport, armyAfter: armyAfter,
     cloneSlots: cloneSlots, normalizeSlots: normalizeSlots, swapSlotsPure: swapSlotsPure, splitDest: splitDest,
@@ -1265,7 +1426,10 @@ var FP_LOGIC = (function () {
     battleArmy: battleArmy,
     battleColumns: battleColumns,
     matchup: matchup,
-    simulate: simulate
+    simulate: simulate,
+    findCampaign: findCampaign, upgradeById: upgradeById, upgradeMods: upgradeMods, kindsFor: kindsFor,
+    draftPoolOf: draftPoolOf, applyCampaign: applyCampaign, stageDeep: stageDeep, gateResult: gateResult, gateEV: gateEV,
+    gateWords: gateWords, upgradeNote: upgradeNote
   };
   return api;
 })();

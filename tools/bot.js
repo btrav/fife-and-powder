@@ -4,15 +4,24 @@ const { Worker, isMainThread, parentPort, workerData } = require('worker_threads
 const SRC = process.env.SRC || require('path').join(__dirname, '..', 'game', 'src');
 const L = require(SRC + '/logic.js');
 const D = require(SRC + '/data.js');
+// campaign and upgrades: node bot.js 200 person boston powder,bayonet   (or CAMP=boston UPG=powder,bayonet; KINDS=trade,risk)
+const CAMP = process.argv[4] || process.env.CAMP || 'williamsburg';
+const UPG = (process.argv[5] || process.env.UPG || '').split(',').filter(Boolean);
+const KINDS = (process.env.KINDS || '').split(',').filter(Boolean);
+L.applyCampaign(D, CAMP, { upgrades: UPG, kinds: KINDS });
+const MODS = D.mods;
 if (process.env.PATCH) { (new Function('D', process.env.PATCH))(D); }
 if (process.env.PACE) L.setDefaultPace(+process.env.PACE);
 const STOP = +(process.env.STOP || 6);
 function mul(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const card = id => D.cards.find(c=>c.id===id);
+// what a gate is worth to the bots: plain gates exactly as before; other kinds by expected gain, less what they cost
+function gval(c, army){ if(!c.kind) return c.value; const e=L.gateEV(army,c); return e.gain - (e.cost ? e.cost*W[e.costType]/W[c.unit] : 0); }
+function takeGate(army, c, rng){ if(!c.kind) return L.addUnits(army, c.unit, c.value); return L.gateResult(army, c, c.kind==='risk'?rng():0).army; }
 const unit = id => card(id).unit;
 const W = {inf:1,cav:1.5,art:2.2}, TYPES=['inf','cav','art'];
 // the game's field geometry per street (game.js setGeom): streets with an enemy reserve move down 28, two-rank streets 186 apart
-function geomFor(s){ const st=D.stages[s]; const top=st.enemyReserve?28:0, deep=s>=4; const yE=74+96+top+(deep?14:0), yP=yE+(deep?186:240), resTop=yP+(deep?110:70);
+function geomFor(s){ const st=D.stages[s]; const top=st.enemyReserve?28:0, deep=L.stageDeep(st,s); const yE=74+96+top+(deep?14:0), yP=yE+(deep?186:240), resTop=yP+(deep?110:70);
   return { laneX:[71,180,289], laneW:92, yE, yP, resX:180, resY:resTop+22, resW:136 }; }
 function enemyOf(st){ return { cols: st.enemy, reserve: st.enemyReserve || null }; }
 const PERM3=[['inf','cav','art'],['inf','art','cav'],['cav','inf','art'],['cav','art','inf'],['art','inf','cav'],['art','cav','inf']];
@@ -41,14 +50,14 @@ function variants(s, res){
   return out;
 }
 function score(r){ return (r.winner===0?1:0)+L.armyTotal(r.army)/200; }
-function evalLine(s, st, sidx, seed, res, pn, k){ let sc=0; for(let i=0;i<k;i++){ const r=L.simulateSides(sideOf(s), enemyOf(st), mul(seed+i*7919), geomFor(sidx), Object.assign({reserve:res},pol(pn))); sc+=score(r);} return sc/k; }
+function evalLine(s, st, sidx, seed, res, pn, k){ let sc=0; for(let i=0;i<k;i++){ const r=L.simulateSides(sideOf(s), enemyOf(st), mul(seed+i*7919), geomFor(sidx), Object.assign({reserve:res,mods:MODS},pol(pn))); sc+=score(r);} return sc/k; }
 function bestLine(army, st, sidx, seed, res, smart){
   REARLANE = rearLane(st);
   const pols = res ? (REARLANE>=0 ? ['open0','need4','rear05'] : ['open0','need4']) : ['none'];
   let cands=[], n=0;
   for (const P of (res ? LINE4 : PERM3)) for (const pn of pols) { const s=slotsOf(P,army,res); cands.push({s,pn,sc:evalLine(s,st,sidx,seed+(n++)*31,res,pn,1)}); }
   cands.sort((a,b)=>b.sc-a.sc);
-  if (smart && sidx>=4) {
+  if (smart && L.stageDeep(st,sidx)) {
     const seen=new Set(cands.map(c=>key(c.s)+c.pn)), more=[];
     for (const c of cands.slice(0,3)) for (const v of variants(c.s,res)) { const kk=key(v)+c.pn; if(seen.has(kk)) continue; seen.add(kk); more.push({s:v,pn:c.pn,sc:evalLine(v,st,sidx,seed+(n++)*31,res,c.pn,1)}); }
     cands=cands.concat(more); cands.sort((a,b)=>b.sc-a.sc);
@@ -71,36 +80,36 @@ function play(cfg, seed){
     if (just) L.ensureCard(pairs, just, D.draftGuarantee, unit, rng);
     for(const p of pairs){
       let pick;
-      if(person){ if(rng()<0.2) pick=p[rng()<0.5?0:1]; else { const nv=need(st, fog, true), hid=st.enemy.some((c,i)=>c&&!fog[i]); const pv=id=>{const c=card(id); const v=nv[c.unit]-(hid?0:0); return v + c.value;}; pick=pv(p[0])>=pv(p[1])?p[0]:p[1]; } }
-      else if(!careless){ const sc=id=>{const c=card(id); const have=army[c.unit]*W[c.unit]; return c.value*W[c.unit]*(nd[c.unit]>have?2:1)+(nd[c.unit]>0?0.5:0);}; pick=sc(p[0])>=sc(p[1])?p[0]:p[1]; }
+      if(person){ if(rng()<0.2) pick=p[rng()<0.5?0:1]; else { const nv=need(st, fog, true), hid=st.enemy.some((c,i)=>c&&!fog[i]); const pv=id=>{const c=card(id); const v=nv[c.unit]-(hid?0:0); return v + gval(c,army);}; pick=pv(p[0])>=pv(p[1])?p[0]:p[1]; } }
+      else if(!careless){ const sc=id=>{const c=card(id); const have=army[c.unit]*W[c.unit]; return gval(c,army)*W[c.unit]*(nd[c.unit]>have?2:1)+(nd[c.unit]>0?0.5:0);}; pick=sc(p[0])>=sc(p[1])?p[0]:p[1]; }
       else pick=p[rng()<0.5?0:1];
-      army=L.addUnits(army, unit(pick), card(pick).value);
+      army=takeGate(army, card(pick), rng);
     }
     let slots, pn='auto';
     out.sizes.push(L.armyTotal(army));
-    if(person){ const deep=s>=4; slots=L.markerLine(army, st.enemy, {res, deep:false, maxSplits:0});
+    if(person){ const deep=L.stageDeep(st,s); slots=L.markerLine(army, st.enemy, {res, deep:false, maxSplits:0});
       if(deep && rng()<0.5){ const sg=L.suggestLine(slots, st.enemy, res, null, st.enemyReserve); if(sg.ops.length) out.changed=(out.changed||0)+1; slots=sg.slots; out.lastSug=sg.ops.length>0; } else out.lastSug=false;
       slots=slots.map(p=>p?{type:p.type,n:p.n}:null); pn = res ? 'need3' : 'auto'; }
     else if(!careless){ const b=bestLine(army, st, s, seed*31+s*1009, res, smart); slots=b.s; pn=b.pn; }
     else slots = slotsOf(s===0 ? ['cav','art','inf'] : res ? ['inf','cav',null,'art'] : ['inf','cav','art'], army, res);
-    if (s>=4) out.used.push({ split: TYPES.some(t=>slots.filter(q=>q&&q.type===t).length>1), stack: slots.slice(4).some(q=>q) });
+    if (L.stageDeep(st,s)) out.used.push({ split: TYPES.some(t=>slots.filter(q=>q&&q.type===t).length>1), stack: slots.slice(4).some(q=>q) });
     const before=Object.assign({},army);
     REARLANE = rearLane(st);
-    const r=L.simulateSides(sideOf(slots), enemyOf(st), rng, geomFor(s), Object.assign({reserve:res, keep:true}, pol(pn)));
+    const r=L.simulateSides(sideOf(slots), enemyOf(st), rng, geomFor(s), Object.assign({reserve:res, keep:true, mods:MODS}, pol(pn)));
     const rep=L.battleReport(r.b, D.stragglers);
     // check: the report's losses equal the simulation's counted deaths (per type), and its start the army placed
     out.chk.push(rep.rows.every(x=>x.lost===rep.deaths[x.type] || r.t>40) && rep.rows.every(x=>x.start===(before[x.type]||0)) ? 0 : 1);
     r.b=null;
-    if (s>=4) { out.used[out.used.length-1].pol=pn; out.used[out.used.length-1].sug=!!(person&&out.lastSug); out.used[out.used.length-1].won=r.winner===0; out.used[out.used.length-1].s=s; }
+    if (L.stageDeep(st,s)) { out.used[out.used.length-1].pol=pn; out.used[out.used.length-1].sug=!!(person&&out.lastSug); out.used[out.used.length-1].won=r.winner===0; out.used[out.used.length-1].s=s; }
     out.log.push(`S${s+1} ${before.inf}/${before.cav}/${before.art} [${key(slots)}]${res?':'+pn:''} ->${r.winner===0?'W':'L'} ${r.army.inf}/${r.army.cav}/${r.army.art} ${r.t.toFixed(1)}s "${r.reason}"`);
     if(r.winner!==0){ out.stage=s+1; out.reason=r.reason; return out; }
     army=L.armyAfter(rep);   // stragglers return (half the men lost, per type)
     if(rng()<0.5) army=L.addUnits(army,'inf',D.quizBonus);
     if(s<D.stages.length-1){
       fog=fogFor(s+1); resHidden=!!(D.stages[s+1].fog && D.stages[s+1].enemyReserve);
-      const offer=TYPES.map(t=>{const pool=D.cards.filter(c=>c.draft&&c.unit===t); return pool[Math.floor(rng()*pool.length)].id;});
+      const offer=TYPES.map(t=>{const pool=D.draftPool.map(card).filter(c=>c.unit===t); return pool[Math.floor(rng()*pool.length)].id;});
       let pick=offer[Math.floor(rng()*3)];
-      if(!careless){ const n2=need(D.stages[s+1], fog, resHidden); pick=offer.slice().sort((a,b)=>(n2[card(b).unit]*card(b).value*W[card(b).unit]/(1+army[card(b).unit]*W[card(b).unit]/20))-(n2[card(a).unit]*card(a).value*W[card(a).unit]/(1+army[card(a).unit]*W[card(a).unit]/20)))[0]; }
+      if(!careless){ const n2=need(D.stages[s+1], fog, resHidden); pick=offer.slice().sort((a,b)=>(n2[card(b).unit]*gval(card(b),army)*W[card(b).unit]/(1+army[card(b).unit]*W[card(b).unit]/20))-(n2[card(a).unit]*gval(card(a),army)*W[card(a).unit]/(1+army[card(a).unit]*W[card(a).unit]/20)))[0]; }
       deck.push(pick); just=pick;
     }
   }
@@ -111,7 +120,7 @@ if (isMainThread) {
   (async()=>{
     for (const cfg of cfgs) {
       const t0=Date.now(); const K=2; const ps=[];
-      for(let w=0;w<K;w++) ps.push(new Promise(res=>{ const wk=new Worker(__filename,{workerData:{cfg,from:1+w,step:K,N}}); wk.on('message',res); }));
+      for(let w=0;w<K;w++) ps.push(new Promise(res=>{ const wk=new Worker(__filename,{argv:process.argv.slice(2),workerData:{cfg,from:1+w,step:K,N}}); wk.on('message',res); }));
       const all=[].concat(...await Promise.all(ps));
       const died=[0,0,0,0,0,0,0,0]; all.forEach(r=>died[r.stage]++);
       let reach=N; const clear=[];

@@ -35,12 +35,13 @@
   function setGeom(index) {
     var st = DATA.stages[index] || {};
     topExtra = st.enemyReserve ? ERES_ROW : 0;
-    FIELD_E = HUD_H + 96 + topExtra + (index >= DEEP_FROM ? DEEP_TOP : 0);
-    FIELD_P = FIELD_E + (index >= DEEP_FROM ? DEEP_GAP : 240);
-    RES_TOP = FIELD_P + (index >= DEEP_FROM ? 110 : 70);
+    var dp = LOGIC.stageDeep(st, index);
+    FIELD_E = HUD_H + 96 + topExtra + (dp ? DEEP_TOP : 0);
+    FIELD_P = FIELD_E + (dp ? DEEP_GAP : 240);
+    RES_TOP = FIELD_P + (dp ? 110 : 70);
     RES_Y = RES_TOP + 22;
   }
-  function deep() { return !!run && run.stageIndex >= DEEP_FROM; }
+  function deep() { return !!run && LOGIC.stageDeep(DATA.stages[run.stageIndex], run.stageIndex); }
   var LINE_IDLE = 6;            // seconds without input on the line-up before the fight starts by itself
   // the battle plays PACE times longer than its simulation clock (outcomes unchanged: see FP_LOGIC's PACE note); every
   // number of seconds shown in the battle is simulation seconds x PACE
@@ -218,6 +219,85 @@
   var stageBannerT = 0;  // seconds since the stage started (the "Stage N of M: <name>" banner)
   var BANNER_TIME = 1.5;
 
+  // ---------- campaigns, saved progress and dev mode ----------
+  // FP_DATA.campaigns is the map; LOGIC.applyCampaign swaps a campaign's stages / start / deck / tunes into DATA.
+  // Progress { won, upgrades, kinds, picked, seenKinds } is kept in localStorage under one key (inside try/catch: with
+  // storage blocked the game still works and progress lasts for the session).
+  var PROGRESS_KEY = 'fife-and-powder-progress-v1';
+  var TEST = /#test/.test(String(window.location.hash));
+  var CAMP_HIST = (typeof FP_CAMPAIGN_HISTORY !== 'undefined' && FP_CAMPAIGN_HISTORY) ? FP_CAMPAIGN_HISTORY : null;
+  var curCamp = 'williamsburg';
+  function blankProgress() { return { won: {}, upgrades: [], kinds: [], picked: {}, seenKinds: {} }; }
+  function cleanProgress(o) {
+    var p = blankProgress();
+    if (!o || typeof o !== 'object') return p;
+    var k;
+    if (o.won && typeof o.won === 'object') for (k in o.won) if (o.won[k] && LOGIC.findCampaign(DATA, k)) p.won[k] = true;
+    if (o.picked && typeof o.picked === 'object') for (k in o.picked) if (o.picked[k]) p.picked[k] = true;
+    if (o.seenKinds && typeof o.seenKinds === 'object') for (k in o.seenKinds) if (o.seenKinds[k]) p.seenKinds[k] = true;
+    (o.upgrades || []).forEach(function (u) { if (LOGIC.upgradeById(DATA, u) && p.upgrades.indexOf(u) < 0) p.upgrades.push(u); });
+    (o.kinds || []).forEach(function (u) { if (DATA.gateKinds && DATA.gateKinds[u] && p.kinds.indexOf(u) < 0) p.kinds.push(u); });
+    return p;
+  }
+  var progress = blankProgress(), storageOK = false;
+  try {
+    var raw = window.localStorage ? window.localStorage.getItem(PROGRESS_KEY) : null;
+    storageOK = !!window.localStorage;
+    if (raw) progress = cleanProgress(JSON.parse(raw));
+  } catch (err) { storageOK = false; }
+  function saveProgress() {
+    try { if (window.localStorage) { window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)); storageOK = true; } }
+    catch (err) { storageOK = false; }
+  }
+  // dev mode (owner's request): pick any campaign, place and upgrades from the game itself; dev starts never save wins
+  var dev = { camp: 'boston', at: 0, upgrades: [] };
+  function devActive() { return !!(run && run.dev); }
+  function campaigns() { return DATA.campaigns || []; }
+  function campOf(id) { return LOGIC.findCampaign(DATA, id); }
+  function tutorial() { return !DATA.campaign || !!DATA.campaign.tutorial; }
+  function stageWord() { return (DATA.campaign && DATA.campaign.stageWord) || 'Street'; }
+  function isWon(id) { return !!progress.won[id]; }
+  function mapOpen() { return TEST || isWon('williamsburg'); }
+  function isOpen(c) { if (!c) return false; if (TEST || c.tutorial) return true; for (var i = 0; i < (c.opens || []).length; i++) if (!isWon(c.opens[i])) return false; return true; }
+  function canMarch(c) { return !!c && c.playable !== false && isOpen(c); }
+  function campName(id) { var c = campOf(id); return c ? c.name : id; }
+  function lockLine(c) {
+    if (isOpen(c)) return c.playable === false ? 'To come' : '';
+    var need = (c.opens || []).filter(function (x) { return !isWon(x); }).map(campName);
+    var list = need.length <= 1 ? need.join('') : need.slice(0, -1).join(', ') + ' and ' + need[need.length - 1];
+    return 'Win ' + list + ' to open';
+  }
+  function lessonList() {
+    if (tutorial()) return HISTORY ? HISTORY.lessons : [];
+    var h = CAMP_HIST && DATA.campaign && CAMP_HIST[DATA.campaign.id];
+    return h && h.lessons && h.lessons.length ? h.lessons : [];
+  }
+  // the campaign history file (when present) names each campaign's six places and gives its flavour line
+  (function () {
+    if (!CAMP_HIST || dataError) return;
+    campaigns().forEach(function (c) {
+      var h = CAMP_HIST[c.id];
+      if (!h) return;
+      if (typeof h.flavour === 'string' && h.flavour) c.flavour = h.flavour;
+      if (typeof h.years === 'string' && h.years) c.years = h.years;
+      if (c.stages && h.places) for (var i = 0; i < c.stages.length && i < h.places.length; i++) {
+        var pl = h.places[i];
+        if (pl && typeof pl.id === 'string') c.stages[i].id = pl.id;
+        if (pl && typeof pl.name === 'string') c.stages[i].name = pl.name;
+      }
+    });
+  })();
+  // art themes: FP_ART.THEMES[campaignId] when the art kit has one (Williamsburg draws as it always has)
+  function themeOpt() { var c = DATA.campaign; return c && !c.tutorial && ART && ART.THEMES && ART.THEMES[c.theme || c.id] ? (c.theme || c.id) : null; }
+  function themeId() { return themeOpt() || 'williamsburg'; }
+  function th(o) { var t = themeOpt(); if (t) { o.theme = t; o.stage = run ? run.stageIndex : 0; } return o; }
+  // a dev start at place N: an army of about the size a player brings there
+  function startArmyAt(at) {
+    var a = startArmy();
+    return LOGIC.addUnits(LOGIC.addUnits(LOGIC.addUnits(a, 'inf', 9 * at), 'cav', 4 * at), 'art', 2 * at);
+  }
+  function upgradesLeft() { return (DATA.upgrades || []).filter(function (u) { return progress.upgrades.indexOf(u.id) < 0; }); }
+
   // ---------- canvas setup ----------
   var canvas = document.getElementById('game');
   var ctx = canvas.getContext('2d');
@@ -262,7 +342,16 @@
     return a;
   }
 
-  function newRun() {
+  function newRun(campId, startAt, devRun) {
+    if (campId) curCamp = campId;
+    var dv = devRun ? dev : null;
+    LOGIC.applyCampaign(DATA, curCamp, { upgrades: dv ? dv.upgrades : progress.upgrades, kinds: progress.kinds });
+    if (!tutorial()) {
+      // a campaign has no tutorial captions: the player has seen Williamsburg (only the new gate kind is explained)
+      taught.steer = taught.uneven = taught.reserve = taught.eres = taught.reserveSwipe = taught.gatesRow = taught.fog = true;
+      taught.deep = taught.rearDone = taught.splitDone = true; taught.picks = Math.max(2, taught.picks || 0);
+      hintSeen = true;
+    }
     run = {
       stageIndex: 0,
       army: startArmy(),
@@ -280,18 +369,23 @@
       fell: 0,                          // soldiers lost in battle for good (lost minus stragglers), over the run
       returned: 0,                      // stragglers who came back after won battles, over the run
       stageCrier: null,     // this draft's Town Crier (strip state), or null when no lesson matches
-      victoryCrier: null    // the final stage's lesson on the Victory screen (no bonus)
+      victoryCrier: null,   // the final stage's lesson on the Victory screen (no bonus)
+      camp: curCamp, dev: !!devRun
     };
+    if (!tutorial()) run.flankStreets = 1;   // flank arrows still show, the slow-motion caption does not
     crier = null;
     draft = null;
-    startStage(0);
+    var at = Math.max(0, Math.min(DATA.stages.length - 1, startAt | 0));
+    if (at > 0) run.army = startArmyAt(at);
+    startStage(at);
   }
 
   // Seconds between gate pairs for a stage: 4.5, 4.2, 3.9, 3.6, 3.3, 3.0 for six stages; linear otherwise.
   function pairTimeFor(index) {
     var n = DATA.stages.length;
-    if (n <= 1) return PAIR_TIME_FIRST;
-    return PAIR_TIME_FIRST + (PAIR_TIME_LAST - PAIR_TIME_FIRST) * index / (n - 1);
+    var k = DATA.campaign && DATA.campaign.pace ? DATA.campaign.pace : 1;   // a campaign's own pace (Trenton: faster)
+    if (n <= 1) return PAIR_TIME_FIRST * k;
+    return (PAIR_TIME_FIRST + (PAIR_TIME_LAST - PAIR_TIME_FIRST) * index / (n - 1)) * k;
   }
 
   // The enemy of a stage as three columns: { parts: [{ type, n, first }], n (total), type (front part), mixed } | null.
@@ -361,6 +455,7 @@
     bt.pace = PACE;
     LOGIC.resetBattle(bt, { laneX: LANE_X, laneW: LANE_W, yE: FIELD_E, yP: FIELD_P, resX: MID, resY: RES_Y, resW: RES_W - 14 }, Math.random);
     LOGIC.placeEnemy(bt, { cols: run.cols, reserve: run.eres });
+    bt.mods = DATA.mods ? [DATA.mods, null] : null;   // the player's upgrades (never in Williamsburg)
     floats = [];
     joiners = []; hudTick = {};
     battle = null;
@@ -386,11 +481,12 @@
   }
 
   function pickLesson() {
-    if (!HISTORY) return null;
+    var LS = lessonList();
+    if (!LS.length) return null;
     var id = stageId(DATA.stages[run.stageIndex]);
     var cands = [];
-    for (var i = 0; i < HISTORY.lessons.length; i++) {
-      var l = HISTORY.lessons[i];
+    for (var i = 0; i < LS.length; i++) {
+      var l = LS[i];
       if (!validLesson(l) || l.stageId !== id) continue;
       var key = l.id !== undefined ? 'id:' + l.id : 'ix:' + i;
       if (run.usedLessons[key]) continue;
@@ -459,7 +555,7 @@
   function draftCards() {
     var offer = [];
     for (var t = 0; t < typeIds.length; t++) {
-      var pool = allCardIds.filter(function (id) { return isDrafted(id) && unitOfId(id) === typeIds[t]; });
+      var pool = (DATA.draftPool || allCardIds).filter(function (id) { return isDrafted(id) && unitOfId(id) === typeIds[t]; });
       if (pool.length) offer.push(LOGIC.draftOffer(pool, 1, Math.random)[0]);
     }
     if (!offer.length) offer = LOGIC.draftOffer(allCardIds, 3, Math.random);
@@ -527,6 +623,14 @@
 
   function openVictory() {
     run.victoryCrier = makeCrier('victory');
+    run.firstWin = false;
+    if (!run.dev) {
+      run.firstWin = !progress.won[curCamp];
+      progress.won[curCamp] = true;
+      var fk = DATA.campaign && DATA.campaign.featured;
+      if (fk && progress.kinds.indexOf(fk) < 0) progress.kinds.push(fk);
+      saveProgress();
+    }
     resetView('victory');
     setScreen('victory');
     sfx('rustle');
@@ -543,14 +647,27 @@
     pair.chosen = side;
     var card = pair[side];
     var unit = card.unit;
-    var before = run.army[unit] || 0;
-    run.army = LOGIC.addUnits(run.army, unit, cardValue(card));
+    var before = run.army[unit] || 0, gr = null;
+    var lines = [], st = styleOf(unit);
+    if (card.kind) {
+      // the new gate kinds (FP_LOGIC.gateResult): a trade pays first, a risk is rolled here, a x2 is capped
+      var fromBefore = card.from ? run.army[card.from] || 0 : 0;
+      gr = LOGIC.gateResult(run.army, card, card.kind === 'risk' ? Math.random() : 0);
+      run.army = gr.army;
+      pair.result = gr;
+      if (gr.paid) { lines.push({ text: '\u2212' + gr.paid + ' ' + typeName(card.from), color: styleOf(card.from).onLight });
+        hudTick[card.from] = { from: fromBefore, to: run.army[card.from] || 0, t: 0 }; }
+      if (gr.lost) { lines.push({ text: 'Lost the gamble: \u2212' + gr.lost + ' ' + typeName(unit), color: COLORS.bad });
+        hudTick[unit] = { from: before, to: run.army[unit] || 0, t: 0 }; sfx('thud'); }
+      else if (card.kind === 'risk' && gr.win) lines.unshift({ text: 'The gamble pays', color: COLORS.good });
+      if (card.kind === 'trade' && !gr.paid) lines.push({ text: 'No ' + typeName(card.from) + ' to trade', color: COLORS.muted });
+      if (card.kind === 'mult' && !gr.gained) lines.push({ text: 'No ' + typeName(unit) + ' to double', color: COLORS.muted });
+      run.fell += gr.lost || 0;
+    } else run.army = LOGIC.addUnits(run.army, unit, cardValue(card));
     var gained = (run.army[unit] || 0) - before;
     run.gathered += Math.max(0, gained);
-    var st = styleOf(unit);
-    var lines = [];
-    if (gained > 0) lines.push({ text: '+' + gained + ' ' + typeName(unit), color: st.onLight });
-    else lines.push({ text: 'Army full', color: COLORS.muted });
+    if (gained > 0) lines.splice(gr && gr.kind === 'risk' ? 1 : 0, 0, { text: '+' + gained + ' ' + typeName(unit), color: st.onLight });
+    else if (!gr) lines.push({ text: 'Army full', color: COLORS.muted });
     floats.push({ lines: lines, x: armyX, y: armyY() - 70, t: 0, dur: 1.2 });
     pair.passT = 0;
     if (gained > 0) {
@@ -577,7 +694,7 @@
     var res = hasReserve(run.stageIndex);
     var order = res ? ['inf', 'cav', null, 'art'] : typeIds.slice(0, 3);
     var hintFrom = 0, hintTo = 1;
-    if (run.stageIndex === 0) { order = ['cav', 'art', 'inf']; hintFrom = 0; hintTo = 2; }
+    if (run.stageIndex === 0 && tutorial()) { order = ['cav', 'art', 'inf']; hintFrom = 0; hintTo = 2; }
     var slots = [null, null, null, null, null, null, null];
     for (var o = 0; o < order.length; o++) if (order[o] && (run.army[order[o]] || 0) > 0) slots[o] = { type: order[o], n: run.army[order[o]], half: false };
     // where each soldier stood in the marching column (the blocks form up from there)
@@ -589,7 +706,7 @@
     for (var m = 0; m < 3; m++) if (run.cols[m] && run.cols[m].mixed && stack < 0) stack = m;
     if (res && !taught.reserve) { caps.push({ text: 'One block waits behind: reserve', kind: 'res' }); taught.reserve = true; }
     if (run.eres && !taught.eres) { caps.push({ text: 'They hold a reserve too', kind: 'eres' }); taught.eres = true; }
-    var deepNow = run.stageIndex >= DEEP_FROM, helper = null;
+    var deepNow = deep(), helper = null;
     if (deepNow && !taught.deep) {
       // the first two-rank line-up: three captions, each until the player has done the thing (this session)
       if (stack >= 0) caps.push({ text: 'They stand two deep', kind: 'stack', lane: stack });
@@ -607,7 +724,7 @@
         transSnap.getContext('2d').drawImage(canvas, 0, 0);
       } catch (err) { transSnap = null; }
     }
-    line = { tr: transSnap ? 0 : TRANS_T, slots: slots, res: res, deep: run.stageIndex >= DEEP_FROM, idle: 0, drag: null,
+    line = { tr: transSnap ? 0 : TRANS_T, slots: slots, res: res, deep: deepNow, idle: 0, drag: null,
              slide: [0, 0, 0, 0, 0, 0, 0], slideY: [0, 0, 0, 0, 0, 0, 0], form: 0,
              start: start, hint: !hintSeen, hintT: 0, hintFrom: hintFrom, hintTo: hintTo, caps: caps, capI: 0, capT: 0,
              caption: caps.length ? caps[0].text : null, splitFlash: [0, 0, 0, 0, 0, 0, 0],
@@ -836,9 +953,11 @@
     for (var jn = joiners.length - 1; jn >= 0; jn--) { joiners[jn].t += dt; if (joiners[jn].t > 0.6) joiners.splice(jn, 1); }
     for (var hk in hudTick) { hudTick[hk].t += dt; if (hudTick[hk].t > 0.5) delete hudTick[hk]; }
     musicFrame();
+    if (screen === 'upgrade' && upick && upick.picked >= 0) { upick.t += dt; if (upick.t > 1.6) { upick = null; openMap(); return; } }
+    if (run && run.kindCap) { run.kindCap.t += dt; if (run.kindCap.t > 4) run.kindCap = null; }
     if (screen === 'run') {
       stageBannerT += dt;
-      if (run.stageIndex === 0 && !taught.steer) { taught.steer = true; run.steerT = 0; }
+      if (run.stageIndex === 0 && !taught.steer && tutorial()) { taught.steer = true; run.steerT = 0; }
       if (run.steerT !== undefined && run.steerT >= 0) { run.steerT += dt; if (run.steerT > 3.4) run.steerT = -1; }
       STREET.scroll += speed * dt / DEPTH_K;   // drawing only: the ground texture moves with the gates
       armyX += (targetX - armyX) * Math.min(1, dt * 14);
@@ -851,6 +970,8 @@
         if (!p.tag && p.y + GATE_H > HUD_H + 30) {
           // the first time a drafted card's gate comes into view: its building's name, briefly
           p.tag = { side: null, t: 0 };
+          var kc = p.left.kind || p.right.kind;
+          if (kc && !progress.seenKinds[kc] && !run.kindCap) { progress.seenKinds[kc] = true; saveProgress(); run.kindCap = { kind: kc, t: 0 }; }
           var sides = ['left', 'right'];
           for (var sd = 0; sd < 2; sd++) {
             var gc = p[sides[sd]];
@@ -919,6 +1040,9 @@
       if (bt.over) {
         if (battle.endT < 0) {
           battle.endT = 0; battle.reason = reasonLine(bt.winner === 0);
+          var upn = bt.winner === 0 && DATA.upgradesOn && DATA.upgradesOn.length ? LOGIC.upgradeNote(bt, true, DATA, DATA.upgradesOn) : '';
+          if (upn && battle.reason) battle.reason += ' (' + upn + ' helped)';
+          battle.upNote = upn;
           battle.report = LOGIC.battleReport(bt, stragglerShare());   // before any straggler stands up again
           musicTo(bt.winner === 0 ? 'won' : 'lost');
           if (bt.winner === 0) startRegroup();
@@ -1314,7 +1438,7 @@
   function musicThen(id, fn) { mus.next = fn; mus.nextId = id; mus.nextT = Infinity; }
   function stopDistant() { if (mus.distant) { MUSIC.stopDistant({ fade: 0.3 }); mus.distant = false; mlog('distant off'); } }
   function musicStateOf() {
-    if (screen === 'title') return 'title';
+    if (screen === 'title' || screen === 'map' || screen === 'upgrade' || screen === 'dev') return 'title';
     if (screen === 'run') return 'street';
     if (screen === 'line') return 'line';
     if (screen === 'battle') return bt && bt.over ? 'quiet' : 'battleResume';
@@ -1604,7 +1728,21 @@
     var same = hb && actionKey(hb.action) === d.startHit;
     if (same && hb.action.kind === 'mute') { setMuted(!muted); return; }
     if (screen === 'battle') { if (bt && bt.over && battle && battle.endT >= RESULT_END) finishBattle(); return; }
-    if (screen === 'title' || screen === 'defeat') newRun();
+    if (screen === 'title') {
+      if (same && hb.action.kind === 'dev') openDev();
+      else if (same && hb.action.kind === 'map') openMap();
+      else if (same && hb.action.kind === 'wburg') newRun('williamsburg');
+      else if (!mapOpen() && !(hb && hb.action.kind === 'dev')) newRun('williamsburg');
+    }
+    else if (screen === 'defeat') { if (tutorial() && !run.dev) newRun(); else openMap(); }
+    else if (screen === 'map') {
+      var mpt = toLogical(e.clientX, e.clientY);
+      if (same) doMapAction(hb.action);
+      else if (mapSel || mapInfo) { if (!hb) { mapSel = mapInfo = null; newPhase(); } }
+      else if (!hb && mpt.y > 46 && mpt.y < H - 58) { var mk = markerAt(mpt); if (mk) doMapAction({ kind: 'place', id: mk }); }
+    }
+    else if (screen === 'upgrade') { if (upick && upick.picked >= 0) { if (upick.t > 0.6) openMap(); } else if (same && hb.action.kind === 'upgrade') pickUpgrade(hb.action.index); }
+    else if (screen === 'dev') { if (same) devAction(hb.action); }
     else if (screen === 'line') {
       if (!same || line.demo) return;
       if (hb.action.kind === 'fight') startFight();
@@ -1615,6 +1753,8 @@
     else if (screen === 'victory') {
       if (same && hb.action.kind === 'crier') doAction(hb.action);
       else if (same && hb.action.kind === 'again') newRun();   // only the Play again button restarts
+      else if (same && hb.action.kind === 'pick') openUpgradePick(curCamp);
+      else if (same && hb.action.kind === 'map') openMap();
     } else if (screen === 'draft') {
       if (same) doAction(hb.action);
     } else if (screen === 'crier') {
@@ -1690,7 +1830,7 @@
     } else if (screen === 'victory' && e.key === 't') {
       openCrierSheet(run.victoryCrier);
     } else if (e.key === ' ' || e.key === 'Enter') {
-      if (screen === 'title' || screen === 'defeat' || screen === 'victory') newRun();
+      if (screen === 'title' || ((screen === 'defeat' || screen === 'victory') && tutorial() && !run.dev)) newRun();
     }
   });
 
@@ -2077,13 +2217,20 @@
   }
   // the static town (shadows, houses, trees, fences, the hall) rendered once per street into an offscreen canvas
   function streetLayer() {
-    var cam = streetCam(), key = STREET.camKey + '@' + dpr + ':' + (run ? run.stageIndex : 0);
+    var cam = streetCam(), key = STREET.camKey + '@' + dpr + ':' + (run ? run.stageIndex : 0) + ':' + themeId();
     if (STREET.layer && STREET.layerKey === key) return STREET.layer;
     var c = document.createElement('canvas');
     c.width = Math.round(W * dpr * cssW / W); c.height = Math.round(H * dpr * cssH / H);
     var g = c.getContext('2d');
     g.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
     var endD = STREET.dA + DEPTH_MAX, endZ = endD * cam.dz;
+    var thm = themeOpt();
+    if (thm && typeof ART.town === 'function') {
+      // a campaign's own town (Boston's brick rows, Trenton in the snow, Saratoga's woods): one call per street
+      ART.town(g, cam, { theme: thm, seed: (run ? run.stageIndex : 0) + 1, endZ: endZ, stage: run ? run.stageIndex : 0 });
+      STREET.layer = c; STREET.layerKey = key;
+      return c;
+    }
     var items = streetPlan((run ? run.stageIndex : 0) + 1, endZ);
     ART.hall(g, cam, { z0: endZ + 1.5, h: 1.55 });
     var i;
@@ -2102,8 +2249,8 @@
   // the ground (road, verges, ruts, clods that scroll with the march) and the town over it
   function drawStreetScene(scroll) {
     var cam = streetCam();
-    ART.paper(ctx, 0, 0, W, { h: H, dpr: dpr * cssW / W, seed: 4, vignette: false });
-    ART.street(ctx, 0, 0, W, { h: H, cam: cam, scroll: scroll, far: 30, fence: false });
+    ART.paper(ctx, 0, 0, W, th({ h: H, dpr: dpr * cssW / W, seed: 4, vignette: false }));
+    ART.street(ctx, 0, 0, W, th({ h: H, cam: cam, scroll: scroll, far: 30, fence: false }));
     ctx.drawImage(streetLayer(), 0, 0, W, H);
   }
 
@@ -2117,6 +2264,95 @@
   }
   function drawStarBadge(cx, cy, r) { ART.star(ctx, cx, cy, r * 2); }
 
+
+  // ---------- the new gate kinds on boards, chips and cards (FP_ART.gateTypeIcon when the art kit has it) ----------
+  var ART_KIND = { trade: 'trade', risk: 'risk', mult: 'multiplier' };
+  function gateWords(card) { return LOGIC.gateWords(card, { inf: 'Infantry', cav: 'Cavalry', art: 'Cannons' }); }
+  function kindIcon(kind, cx, cy, size, color, bg) {
+    if (ART && typeof ART.gateTypeIcon === 'function') {
+      try { ART.gateTypeIcon(ctx, ART_KIND[kind] || kind, cx, cy, size, { color: color, bg: bg || COLORS.paper }); return; } catch (err) { /* fall back */ }
+    }
+    var u = size / 2;
+    ctx.save();
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = Math.max(1.2, size * 0.09); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (kind === 'trade') {
+      // two arrows, one each way
+      ctx.beginPath();
+      ctx.moveTo(cx - u * 0.8, cy - u * 0.3); ctx.lineTo(cx + u * 0.7, cy - u * 0.3);
+      ctx.moveTo(cx + u * 0.35, cy - u * 0.65); ctx.lineTo(cx + u * 0.75, cy - u * 0.3); ctx.lineTo(cx + u * 0.35, cy + u * 0.05);
+      ctx.moveTo(cx + u * 0.8, cy + u * 0.35); ctx.lineTo(cx - u * 0.7, cy + u * 0.35);
+      ctx.moveTo(cx - u * 0.35, cy + u * 0.0); ctx.lineTo(cx - u * 0.75, cy + u * 0.35); ctx.lineTo(cx - u * 0.35, cy + u * 0.7);
+      ctx.stroke();
+    } else if (kind === 'risk') {
+      // a die: a square with three pips
+      ctx.fillStyle = bg || COLORS.paper;
+      ctx.fillRect(cx - u * 0.72, cy - u * 0.72, u * 1.44, u * 1.44);
+      ctx.strokeRect(cx - u * 0.72, cy - u * 0.72, u * 1.44, u * 1.44);
+      ctx.fillStyle = color;
+      [[-0.38, -0.38], [0, 0], [0.38, 0.38]].forEach(function (q) { ctx.beginPath(); ctx.arc(cx + q[0] * u, cy + q[1] * u, u * 0.15, 0, Math.PI * 2); ctx.fill(); });
+    } else {
+      ctx.beginPath(); ctx.arc(cx, cy, u * 0.8, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx - u * 0.35, cy - u * 0.35); ctx.lineTo(cx + u * 0.35, cy + u * 0.35);
+      ctx.moveTo(cx + u * 0.35, cy - u * 0.35); ctx.lineTo(cx - u * 0.35, cy + u * 0.35); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // a gate board for a new kind, drawn over the art kit's board at (x, y), w wide: [troop icon] BIG (at most four
+  // characters), the kind's mark in the corner, and (rider) a small plate hung under it with the detail
+  function drawKindBoard(card, x, y, w, rider) {
+    var h = w * 0.6, col = styleOf(card.unit).onLight, Wd = gateWords(card);
+    ctx.save();
+    ctx.fillStyle = COLORS.paper; ctx.fillRect(x - w / 2, y - h / 2, w, h);
+    ctx.strokeStyle = COLORS.ink; ctx.lineWidth = Math.max(1.4, w * 0.032); ctx.strokeRect(x - w / 2, y - h / 2, w, h);
+    var ins = w * 0.06;
+    ctx.lineWidth = Math.max(0.7, w * 0.01); ctx.strokeStyle = col;
+    ctx.strokeRect(x - w / 2 + ins, y - h / 2 + ins, w - ins * 2, h - ins * 2);
+    drawTypeIcon(card.unit, x - w * 0.25, y + h * 0.02, h * 0.62, col, COLORS.paper);
+    ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    var fs = h * 0.6 * (Wd.big.length > 2 ? 0.8 : 1);
+    ctx.font = font(fs, 'num');
+    while (fs > 6 && ctx.measureText(Wd.big).width > w * 0.5) { fs -= 1; ctx.font = font(fs, 'num'); }
+    ctx.fillText(Wd.big, x + w * 0.2, y + h * 0.05);
+    // the kind's mark, in a seal on the top-left corner
+    var ks = Math.max(9, h * 0.42);
+    ctx.fillStyle = COLORS.paper; ctx.beginPath(); ctx.arc(x - w / 2 + ks * 0.15, y - h / 2 + ks * 0.15, ks * 0.62, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = COLORS.ink; ctx.lineWidth = Math.max(1, w * 0.015); ctx.stroke();
+    kindIcon(card.kind, x - w / 2 + ks * 0.15, y - h / 2 + ks * 0.15, ks * 0.85, COLORS.ink, COLORS.paper);
+    if (rider && Wd.small) {
+      // the rider plate: hung on two short chains under the board
+      var rf = Math.max(7, h * 0.3), rh = rf * 1.45;
+      ctx.font = font(rf, 'num');
+      var rw = Math.min(w * 1.25, ctx.measureText(Wd.small).width + rf * 1.2), ry = y + h / 2 + rh * 0.35;
+      ctx.strokeStyle = COLORS.ink; ctx.lineWidth = Math.max(0.8, w * 0.012);
+      ctx.beginPath(); ctx.moveTo(x - rw * 0.3, y + h / 2); ctx.lineTo(x - rw * 0.3, ry); ctx.moveTo(x + rw * 0.3, y + h / 2); ctx.lineTo(x + rw * 0.3, ry); ctx.stroke();
+      ctx.fillStyle = COLORS.paper; ctx.fillRect(x - rw / 2, ry, rw, rh);
+      ctx.lineWidth = Math.max(1, w * 0.02); ctx.strokeRect(x - rw / 2, ry, rw, rh);
+      ctx.fillStyle = card.kind === 'trade' ? styleOf(card.from).onLight : COLORS.ink;
+      ctx.fillText(Wd.small, x, ry + rh / 2 + 1);
+    }
+    ctx.restore();
+  }
+  // a risk gate once rolled: a stamp over its board (green +N, or red -N)
+  function drawRiskStamp(r, x, y, w) {
+    var win = r.win, txt = win ? '+' + r.gained : '−' + r.lost, col = win ? COLORS.good : COLORS.bad;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-0.18);
+    var fs = Math.max(12, w * 0.3);
+    ctx.font = font(fs, 'num');
+    var tw = ctx.measureText(txt).width + fs * 0.9;
+    ctx.fillStyle = 'rgba(247,239,220,0.9)'; ctx.fillRect(-tw / 2, -fs * 0.7, tw, fs * 1.4);
+    ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, w * 0.04); ctx.strokeRect(-tw / 2, -fs * 0.7, tw, fs * 1.4);
+    ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 0, 1);
+    ctx.restore();
+  }
+  // the chip text of a card in "Your gates": plain +N, trade +N (with the kind mark), risk +N?, x2
+  function chipText(cd) { if (!cd.kind) return null; var Wd = gateWords(cd); return cd.kind === 'risk' ? Wd.big + '?' : Wd.big; }
+  function roadChipOf(cd, x, y, h, opts) {
+    var t = chipText(cd), o = { type: cd.unit, n: t === null ? cardValue(cd) : t, plain: t !== null };
+    for (var k in opts) if (Object.prototype.hasOwnProperty.call(opts, k)) o[k] = opts[k];
+    var w = ART.roadChip(ctx, x, y, h, o);
+    if (cd.kind && !o.measure) kindIcon(cd.kind, x - w / 2, y - h / 2 + 1, h * 0.62, COLORS.ink, COLORS.paper);
+    return w + (cd.kind ? 4 : 0);
+  }
   // one gate as a signboard hung from a bracket on the wall of its side. d = camera depth of the gate line.
   function drawSign(card, side, d, state, alpha, passT) {
     var cam = STREET.cam, sx = side === 'left' ? -1 : 1;
@@ -2138,6 +2374,7 @@
     var pop = state === 'won' && passT !== undefined && passT < 0.35 && !reduceMotion ? Math.sin(Math.PI * passT / 0.35) : 0;
     if (pop) { ctx.save(); ctx.translate(p[0], p[1]); ctx.scale(1 + 0.1 * pop, 1 + 0.1 * pop); ctx.translate(-p[0], -p[1]); }
     ART.signboard(ctx, p[0], p[1], bw, { type: card.unit, n: cardValue(card), hang: side === 'left' ? 'left' : 'right', drafted: !!card.draft });
+    if (card.kind) { drawKindBoard(card, p[0], p[1], bw, true); if (card.draft) ART.star(ctx, p[0] + bw * 0.5, p[1] - bh * 0.5, Math.max(14, bw * 0.3)); }
     if (pop) {
       ctx.restore();
       // a stamp ring: the sign is taken
@@ -2202,6 +2439,8 @@
       drawGateLine(L.d, L.a * Math.max(0, Math.min(1, (dwl - 25) / 70)));
       var bl = drawSign(L.p.left, 'left', L.d, L.ls, L.a, L.p.passT);
       var br = drawSign(L.p.right, 'right', L.d, L.rs, L.a, L.p.passT);
+      var rr0 = L.p.result, bx0 = L.p.chosen === 'left' ? bl : br;
+      if (rr0 && rr0.kind === 'risk' && bx0) { ctx.globalAlpha = L.a; drawRiskStamp(rr0, bx0.x, bx0.y, bx0.w); ctx.globalAlpha = 1; }
       L.box = { left: bl, right: br };
     }
     for (i = 0; i < list.length; i++) {
@@ -2491,13 +2730,13 @@
   // the battle ground: paper, three faint lanes (cached per size)
   var fieldCache = { key: '', c: null };
   function drawLanes(res) {
-    var key = H.toFixed(2) + '@' + devScale() + '@' + FIELD_E;
+    var key = H.toFixed(2) + '@' + devScale() + '@' + FIELD_E + '@' + themeId();
     if (fieldCache.key !== key) {
       var c = document.createElement('canvas'), sc = devScale();
       c.width = Math.round(W * sc); c.height = Math.round(H * sc);
       var g = c.getContext('2d'); g.scale(sc, sc);
-      ART.paper(g, 0, 0, W, { h: H, dpr: sc, seed: 2 });
-      ART.field(g, 0, FIELD_E - 82, W, { h: H - FIELD_E + 82, lanes: LANE_X, laneW: LANE_W + 6, seed: 5 });
+      ART.paper(g, 0, 0, W, th({ h: H, dpr: sc, seed: 2 }));
+      ART.field(g, 0, FIELD_E - 82, W, th({ h: H - FIELD_E + 82, lanes: LANE_X, laneW: LANE_W + 6, seed: 5 }));
       fieldCache.key = key; fieldCache.c = c;
     }
     ctx.drawImage(fieldCache.c, 0, 0, W, H);
@@ -2781,15 +3020,19 @@
       var k = f.t / f.dur;
       var y = (screen === 'run' ? armyScreen.y - 74 : f.y) - k * 36;
       ctx.globalAlpha = k < 0.7 ? 1 : Math.max(0, 1 - (k - 0.7) / 0.3);
-      ctx.font = font(24);
-      var half = ctx.measureText(f.lines[0].text).width / 2 + 12;
-      var fx = screen === 'run' ? armyScreen.x : f.x;
-      var lx = Math.max(half + 4, Math.min(W - half - 4, fx)), ly = Math.max(HUD_H + 22, y);
-      paperBox(lx - half, ly - 16, half * 2, 32, { stroke: f.lines[0].color, lw: 1.5 });
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = f.lines[0].color;
-      ctx.fillText(f.lines[0].text, lx, ly + 2);
+      // one printed slip per line (a plain gate has one; a trade or a gamble two), stacked upward
+      for (var fl = 0; fl < f.lines.length; fl++) {
+        var Lf = f.lines[f.lines.length - 1 - fl];
+        ctx.font = font(fl === 0 && f.lines.length === 1 ? 24 : 20);
+        var half = ctx.measureText(Lf.text).width / 2 + 12;
+        var fx = screen === 'run' ? armyScreen.x : f.x;
+        var lx = Math.max(half + 4, Math.min(W - half - 4, fx)), ly = Math.max(HUD_H + 22 + (f.lines.length - 1 - fl) * 32, y - fl * 32);
+        paperBox(lx - half, ly - 16, half * 2, 32, { stroke: Lf.color, lw: 1.5 });
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = Lf.color;
+        ctx.fillText(Lf.text, lx, ly + 2);
+      }
       ctx.globalAlpha = 1;
     }
   }
@@ -2813,14 +3056,21 @@
     }
     ctx.textAlign = 'right';
     ctx.fillStyle = COLORS.ink;
-    fitText('Street ' + (run.stageIndex + 1) + ' of ' + DATA.stages.length, W - 44, cy + 2, W - 44 - x - 2, 17, 'sc', 11);
+    // Williamsburg: "Street 3 of 6"; a campaign's places by name: "Breed's Hill · 3 of 6"
+    var hudTxt = stageWord() + ' ' + (run.stageIndex + 1) + ' of ' + DATA.stages.length, hudW = W - 44 - x - 2;
+    if (!tutorial()) {
+      var nmT = DATA.stages[run.stageIndex].name + ' \u00b7 ' + (run.stageIndex + 1) + ' of ' + DATA.stages.length;
+      ctx.font = font(floorText(13), 'sc');
+      if (ctx.measureText(nmT).width <= hudW) hudTxt = nmT;   // the place's name when it fits, else "Place 5 of 6"
+    }
+    fitText(hudTxt, W - 44, cy + 2, hudW, 17, 'sc', 11);
     drawMute(W - 36, cy - 14);
     doubleRule(0, W, HUD_H - 6);
     if (run.eres && (screen === 'line' || screen === 'battle')) drawEnemyReserveRow();
-    if (!live) return;
-    drawEnemyCols(run.cols, 52, screen === 'battle' ? LOGIC.battleColParts(bt, 1) : null, false,
+    if (live) drawEnemyCols(run.cols, 52, screen === 'battle' ? LOGIC.battleColParts(bt, 1) : null, false,
                   screen === 'run' ? run.fog : null, screen === 'line' ? revealFlash(run.revealT, run.revealed) : null,
                   screen === 'line' ? run.revealT : -1, screen === 'line' ? run.revealed : null);
+    if (devActive()) drawDevTag();
   }
 
   // The enemy's reserve, under the HUD (streets with one): a dashed red box with its type, count and its rule in
@@ -3095,6 +3345,7 @@
     var bw = 230, bh = 62, bx = MID - bw / 2, by = H - bh - 22;
     if (line.res) { var r3 = line.slots[3]; bh = 54; by = Math.min(H - bh - 4, Math.max(RES_TOP + resGeom(r3 ? r3.type : null, r3 ? r3.n : 0).h + 8, H - bh - 18)); }
     button(bx, by, bw, bh, 'FIGHT!', 30, { kind: 'fight' }, { fill: COLORS.enemy });
+    drawRunUpgrades(6, by + 6);
     var left = Math.max(0, 1 - line.idle / lineIdleMax());
     ctx.fillStyle = 'rgba(241,230,207,0.8)';
     ctx.fillRect(bx + 24, by + bh - 12, (bw - 48) * left, 3);
@@ -3355,7 +3606,7 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     var fogN = !run.fog[0] || !run.fog[1] || !run.fog[2] ? ' · ' + enemyTotal(run.stageIndex) + ' men' : '';
-    fitText('Street ' + (run.stageIndex + 1) + ' of ' + DATA.stages.length + ': ' + DATA.stages[run.stageIndex].name + fogN,
+    fitText((tutorial() ? 'Street ' : '') + (run.stageIndex + 1) + ' of ' + DATA.stages.length + ': ' + DATA.stages[run.stageIndex].name + fogN,
       MID, by + bh / 2 + 2, ROAD_R - ROAD_L - 16, 19, false, 12);
     ctx.globalAlpha = 1;
   }
@@ -3369,6 +3620,20 @@
     paperBox(MID - w / 2, y - 16, w, 32, { stroke: COLORS.ochre, lw: 2 });
     ctx.fillStyle = COLORS.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     fitText('Steer under a sign to recruit', MID, y + 1, w - 20, 19, 'it', 12);
+    ctx.globalAlpha = 1;
+  }
+
+  // the one caption a campaign has: its new gate kind, the first time one comes into view
+  function drawKindCaption() {
+    var K = run && run.kindCap;
+    if (screen !== 'run' || !K || !DATA.gateKinds[K.kind]) return;
+    var t = K.t, a = t < 0.25 ? t / 0.25 : t > 3.6 ? Math.max(0, (4 - t) / 0.4) : 1;
+    ctx.globalAlpha = a;
+    var y = HUD_H + 50, w = W - 30;
+    paperBox(MID - w / 2, y - 18, w, 36, { stroke: COLORS.ochre, lw: 2 });
+    kindIcon(K.kind, MID - w / 2 + 20, y, 22, COLORS.ink, COLORS.paper);
+    ctx.fillStyle = COLORS.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    fitText(DATA.gateKinds[K.kind].caption, MID + 14, y + 1, w - 54, 18, 'it', floorText(11));
     ctx.globalAlpha = 1;
   }
 
@@ -3513,7 +3778,7 @@
       rows.push({ st: st0, name: nm, lost: lt, two: two, y: rowsH, h: two ? Math.round(nameMin * 1.25 + lostF * 1.25 + 8) : rowH });
       rowsH += rows[i].h;
     }
-    var ph = 30 + 44 + 26 + rowsH + 12 + 34 + 30 + (run.returned ? 20 : 0) + (run.victoryCrier ? 56 : 0) + 64;
+    var ph = 30 + 44 + 26 + rowsH + 12 + 34 + 30 + (run.returned ? 20 : 0) + (run.victoryCrier ? 56 : 0) + 64 + 46;
     var py = Math.max(8, (H - ph) / 2);
     var k = reduceMotion ? 1 : Math.min(1, screenTime / 0.22), sc = 1 + (1 - k) * 0.06;
     dim();
@@ -3528,7 +3793,7 @@
     ctx.fillText('Victory!', MID, y);
     y += 32;
     ctx.fillStyle = COLORS.ink;
-    fitText('Williamsburg is held: all ' + nS + ' streets won', MID, y, pw - 30, 18, 'it', 12);
+    fitText((DATA.campaign && DATA.campaign.heldLine || 'Williamsburg is held') + ': all ' + nS + ' ' + stageWord().toLowerCase() + 's won', MID, y, pw - 30, 18, 'it', 12);
     y += 12;
     doubleRule(px + 18, px + pw - 18, y);
     y += 22;
@@ -3564,7 +3829,12 @@
     y += run.returned ? 44 : 24;
     ctx.restore();
     if (run.victoryCrier) { victoryExtra(px + 30, y, pw - 60); y += 56; }
-    button(px + 40, y, pw - 80, 48, 'Play again', 18, { kind: 'again' });
+    // a first win (not a dev start) gives the pick of one upgrade to keep; then the map
+    var pickNow = !run.dev && !progress.picked[curCamp] && upgradesLeft().length > 0;
+    if (pickNow) button(px + 30, y, pw - 60, 48, 'Choose an upgrade to keep', 18, { kind: 'pick' }, { fill: COLORS.good });
+    else button(px + 30, y, pw - 60, 48, 'Campaign map', 18, { kind: 'map' }, { fill: COLORS.enemy });
+    if (run.dev) { ctx.fillStyle = COLORS.enemy; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; fitText('Dev start: this win is not saved', MID, y + 62, pw - 30, floorText(13), 'it', floorText(11)); }
+    else button(px + 70, y + 54, pw - 140, 40, 'Play again', 14, { kind: 'again' }, { fill: COLORS.muted });
     scrollEnd(view);
   }
 
@@ -3583,7 +3853,7 @@
     var st = DATA.stages[run.stageIndex], lb = run.lastBattle || {}, R = lb.report;
     var dmg = damageLines(lb.kills);
     var nRows = R ? R.rows.filter(function (r) { return r.start > 0; }).length : 0;
-    var pw = W - 28, px = 14, ph = 60 + 26 + 22 + nRows * REP_ROW + 30 + dmg.lines.length * 22 + (dmg.tip ? 26 : 0) + 34 + (run.returned ? 20 : 0) + 70;
+    var pw = W - 28, px = 14, ph = (tutorial() ? 0 : 20) + 60 + 26 + 22 + nRows * REP_ROW + 30 + dmg.lines.length * 22 + (dmg.tip ? 26 : 0) + 34 + (run.returned ? 20 : 0) + 70;
     var py = Math.max(8, (H - ph) / 2);
     dim();
     var view = scrollBegin('defeat', 0, H, ph + 16, COLORS.paper);
@@ -3593,7 +3863,7 @@
     ctx.fillText('Defeated', MID, py + 34);
     var y = py + 66;
     ctx.fillStyle = COLORS.ink;
-    fitText('Fell at street ' + (run.stageIndex + 1) + ' of ' + DATA.stages.length + ': ' + st.name, MID, y, pw - 30, 17, false, 11);
+    fitText('Fell at ' + stageWord().toLowerCase() + ' ' + (run.stageIndex + 1) + ' of ' + DATA.stages.length + ': ' + st.name, MID, y, pw - 30, 17, false, 11);
     y += 24;
     doubleRule(px + 18, px + pw - 18, y - 6);
     ctx.fillStyle = COLORS.muted; ctx.font = font(14, 'it'); ctx.fillText('The last battle', MID, y + 10);
@@ -3604,7 +3874,8 @@
     if (dmg.tip) { ctx.fillStyle = COLORS.good; ctx.textAlign = 'center'; fitText(dmg.tip, MID, y + 10, pw - 30, 16, false, 11); y += 26; }
     doubleRule(px + 18, px + pw - 18, y);
     runTotals(MID, y + 20, pw - 30, run.gathered, 0);
-    button(px + 40, py + ph - 62, pw - 80, 48, 'Tap to march again', 18, null);
+    button(px + 40, py + ph - 62, pw - 80, 48, tutorial() && !run.dev ? 'Tap to march again' : 'Back to the campaign map', 18, null);
+    if (!tutorial()) { ctx.fillStyle = COLORS.muted; ctx.textAlign = 'center'; fitText('Nothing is lost: march again from the map', MID, py + ph - 76, pw - 30, floorText(13), 'it', floorText(11)); }
     scrollEnd(view);
   }
 
@@ -3740,7 +4011,7 @@
     ctx.font = font(19, 'sc');
     ctx.fillText('Town Crier', x + 10, top + sp.band / 2 + 1);
     ctx.textAlign = 'right'; ctx.font = font(15, 'it');
-    ctx.fillText('Williamsburg, 1775', x + textW - 10, top + sp.band / 2 + 1);
+    ctx.fillText(DATA.campaign && DATA.campaign.crierBand || 'Williamsburg, 1775', x + textW - 10, top + sp.band / 2 + 1);
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
@@ -3870,17 +4141,17 @@
     idx.sort(function (p, q) {
       var a = getCard(deck[p]), b = getCard(deck[q]);
       var ta = typeIds.indexOf(a.unit), tb = typeIds.indexOf(b.unit);
-      return ta - tb || cardValue(a) - cardValue(b) || p - q;
+      return ta - tb || (a.kind ? 1 : 0) - (b.kind ? 1 : 0) || cardValue(a) - cardValue(b) || p - q;
     });
     ctx.font = font(15, 'sc');
     var lw = ctx.measureText('Your gates').width + 10;
     var tot = lw, j0;
-    for (j0 = 0; j0 < n; j0++) { var c0 = getCard(deck[idx[j0]]); tot += ART.roadChip(ctx, 0, 0, CHIP_H, { type: c0.unit, n: cardValue(c0), measure: true }) + (c0.draft ? 5 : 0) + CHIP_GAP; }
+    for (j0 = 0; j0 < n; j0++) { var c0 = getCard(deck[idx[j0]]); tot += roadChipOf(c0, 0, 0, CHIP_H, { measure: true }) + (c0.draft ? 5 : 0) + CHIP_GAP; }
     // the label (and its line) always sits above the chips
     var out = [], cx = x, row = 0, y0 = 20;
     for (var j = 0; j < n; j++) {
       var cd = getCard(deck[idx[j]]);
-      var cw = ART.roadChip(ctx, 0, 0, CHIP_H, { type: cd.unit, n: cardValue(cd), measure: true }) + (cd.draft ? 5 : 0);
+      var cw = roadChipOf(cd, 0, 0, CHIP_H, { measure: true }) + (cd.draft ? 5 : 0);
       if (cx + cw > x + w && cx > x) { row++; cx = x; }
       out.push({ di: idx[j], cd: cd, x: cx + cw / 2, row: row, w: cw });
       cx += cw + CHIP_GAP;
@@ -3896,7 +4167,7 @@
     ctx.font = font(15, 'sc');
     ctx.fillText('Your gates', x, y + 9);
     ctx.fillStyle = COLORS.muted;
-    fitText('These signs hang on every street ahead.', x + Lr.lw + 2, y + 10, w - Lr.lw - 2, 15, 'it', 11);
+    fitText('These signs hang on every ' + stageWord().toLowerCase() + ' ahead.', x + Lr.lw + 2, y + 10, w - Lr.lw - 2, 15, 'it', 11);
     // the first draft of the session: the row pulses once and says where the signs come from
     var teachT = draft && draft.teachRow && screen === 'draft' ? draft.teachT || 0 : 99;
     if (teachT < 2.2) {
@@ -3913,7 +4184,7 @@
         var fx = draft.fromX !== undefined ? draft.fromX : cx, fyy = draft.fromY !== undefined ? draft.fromY : cy;
         cx += (fx - cx) * (1 - k); cy += (fyy - cy) * (1 - k);
       }
-      ART.roadChip(ctx, cx, cy, CHIP_H, { type: c.cd.unit, n: cardValue(c.cd), filled: c.di === newIx, drafted: !!c.cd.draft });
+      roadChipOf(c.cd, cx, cy, CHIP_H, { filled: c.di === newIx, drafted: !!c.cd.draft });
     }
     if (teachT < 2.2) Lr.teach = { y: y + Lr.y0 + Lr.rows * rowH, a: teachT < 0.2 ? teachT / 0.2 : teachT > 1.8 ? (2.2 - teachT) / 0.4 : 1 };
     lastRoadRow = Lr;
@@ -3966,7 +4237,7 @@
     ctx.font = font(nf, false);
     while (nf > floorN && ctx.measureText(String(cd.name)).width > tw) { nf -= 1; ctx.font = font(nf, false); }
     var name = wrapText(String(cd.name), tw, nf, false);
-    var sub = wrapText('A ' + cardLabel(cd) + ' ' + typeName(cd.unit) + ' gate', tw, subF, 'it');
+    var sub = wrapText(cd.kind ? gateWords(cd).line : 'A ' + cardLabel(cd) + ' ' + typeName(cd.unit) + ' gate', tw, subF, 'it');
     var sTop = beats ? Math.max(Lv.strip, Math.round(floorText(Lv.stripF) * 1.3)) : Lv.padT;
     var tagH = Math.max(Lv.tagH, Math.round(tagF * 1.35));
     var nameLH = Math.round(nf * 1.08), subLH = Math.round(subF * 1.22);
@@ -4024,9 +4295,15 @@
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = COLORS.ink;
-    fitText('Street ' + (run.stageIndex + 1) + ' won', 14, 30, W - 150, 28, false, 18);
-    ctx.textAlign = 'right';
-    fitText('Street ' + (run.stageIndex + 1) + ' of ' + DATA.stages.length, W - 14, 28, 130, 16, 'sc', 11);
+    if (tutorial()) {
+      fitText(stageWord() + ' ' + (run.stageIndex + 1) + ' won', 14, 30, W - 150, 28, false, 18);
+      ctx.textAlign = 'right';
+      fitText(stageWord() + ' ' + (run.stageIndex + 1) + ' of ' + DATA.stages.length, W - 14, 28, 130, 16, 'sc', 11);
+    } else {
+      fitText(DATA.stages[run.stageIndex].name + ' won', 14, 30, W - 90, 26, false, 15);
+      ctx.textAlign = 'right';
+      fitText((run.stageIndex + 1) + ' of ' + DATA.stages.length, W - 14, 28, 70, 16, 'sc', 11);
+    }
     armyRow(run.army, W / 2, 50, 17, null);
     doubleRule(8, W - 8, 64);
     ctx.textAlign = 'center';
@@ -4115,6 +4392,7 @@
       var dw = Math.min(104, Math.floor(bh / 1.12));
       var dcx = x + 8 + 52, dcy = by + bh / 2;
       ART.doorway(ctx, dcx, dcy, dw, { type: cd.unit, n: cardValue(cd) });
+      if (cd.kind) drawKindBoard(cd, dcx, dcy - dw * 1.12 / 2 + dw * 1.12 * 0.3 + dw * 1.12 * 0.2, dw * 0.7, false);
       if (cd.draft) ART.star(ctx, dcx + dw * 0.44, dcy - dw * 0.2, Math.max(16, dw * 0.24));
       if (picked && i === draft.picked && draft.fromX === undefined) { draft.fromX = dcx; draft.fromY = dcy; }
       // the text block (tag, name, subtitle), centred in the room under the strip
@@ -4156,6 +4434,403 @@
     scrollEnd(view);
   }
 
+  // ---------- the campaign map, the upgrade pick and the dev sheet ----------
+  var mapSel = null, mapInfo = null, upick = null;
+  function openMap() {
+    LOGIC.applyCampaign(DATA, 'williamsburg', {});   // the map sits outside any campaign
+    run = null; battle = null; line = null; draft = null; crier = null;
+    mapSel = null; mapInfo = null;
+    resetView('map'); setScreen('map');
+    sfx('rustle'); musicTo('title');
+  }
+  function openUpgradePick(from) {
+    var left = upgradesLeft();
+    if (!left.length) { progress.picked[from] = true; saveProgress(); openMap(); return; }
+    for (var i = left.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = left[i]; left[i] = left[j]; left[j] = t; }
+    upick = { from: from, offer: left.slice(0, DATA.upgradePick || 3).map(function (u) { return u.id; }), picked: -1, t: 0 };
+    resetView('upgrade'); setScreen('upgrade'); sfx('rustle');
+  }
+  function pickUpgrade(i) {
+    if (!upick || upick.picked >= 0 || i < 0 || i >= upick.offer.length) return;
+    upick.picked = i; upick.t = 0;
+    var id = upick.offer[i];
+    if (progress.upgrades.indexOf(id) < 0) progress.upgrades.push(id);
+    progress.picked[upick.from] = true;
+    saveProgress();
+    sfx('stamp');
+  }
+  function openDev() {
+    dev.upgrades = dev.touched ? dev.upgrades : progress.upgrades.slice();
+    dev.back = screen === 'map' ? 'map' : 'title';
+    resetView('dev'); setScreen('dev'); sfx('rustle');
+  }
+  function devAction(a) {
+    var c;
+    if (a.kind === 'devCamp') { c = campaigns()[a.index]; if (c && c.playable !== false) { dev.camp = c.id; if (dev.at >= (c.stages || DATA._base.stages).length) dev.at = 0; } }
+    else if (a.kind === 'devAt') dev.at = a.index;
+    else if (a.kind === 'devUp') { var u = DATA.upgrades[a.index].id, k = dev.upgrades.indexOf(u); if (k >= 0) dev.upgrades.splice(k, 1); else dev.upgrades.push(u); dev.touched = true; }
+    else if (a.kind === 'devKind') { var kk = Object.keys(DATA.gateKinds)[a.index], q = progress.kinds.indexOf(kk); if (q >= 0) progress.kinds.splice(q, 1); else progress.kinds.push(kk); saveProgress(); }
+    else if (a.kind === 'devAll') {
+      campaigns().forEach(function (x) { if (x.playable !== false) { progress.won[x.id] = true; progress.picked[x.id] = true; } });
+      Object.keys(DATA.gateKinds).forEach(function (x) { if (progress.kinds.indexOf(x) < 0) progress.kinds.push(x); });
+      saveProgress(); dev.note = 'Everything unlocked';
+    } else if (a.kind === 'devReset') { progress = blankProgress(); dev.upgrades = []; dev.touched = true; saveProgress(); dev.note = 'Progress reset'; }
+    else if (a.kind === 'devStart') { newRun(dev.camp, dev.at, true); return; }
+    else if (a.kind === 'devClose') { if (dev.back === 'map' && mapOpen()) openMap(); else setScreen('title'); return; }
+    sfx('tick');
+  }
+  function doMapAction(a) {
+    if (a.kind === 'place') { mapSel = a.id; mapInfo = null; resetView('mapcard'); sfx('rustle'); newPhase(); }
+    else if (a.kind === 'upInfo') { mapInfo = a.id; mapSel = null; newPhase(); }
+    else if (a.kind === 'march') { var c = campOf(a.id); if (canMarch(c)) newRun(c.id, 0, false); }
+    else if (a.kind === 'back') { mapSel = null; mapInfo = null; newPhase(); }
+    else if (a.kind === 'dev') openDev();
+    else if (a.kind === 'title') setScreen('title');
+  }
+
+  // the small "Dev" corner control (title and map): ink outline, 44 px target
+  function devCorner(atBottom) {
+    var s = 44, x = W - s - 2, y = atBottom ? H - s - 2 : 2;
+    ctx.fillStyle = COLORS.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = font(floorText(13), 'sc');
+    ctx.strokeStyle = 'rgba(107,94,78,0.7)'; ctx.lineWidth = 1; ctx.strokeRect(x + 8.5, y + 10.5, s - 17, s - 21);
+    ctx.fillText('Dev', x + s / 2, y + s / 2 + 1);
+    hitboxes.push({ x: x, y: y, w: s, h: s, action: { kind: 'dev' } });
+  }
+  function drawDevTag() {
+    ctx.save();
+    ctx.font = font(floorText(11), 'sc');
+    var t = 'DEV', w = ctx.measureText(t).width + 10, x = 3, y = HUD_H - 12;
+    ctx.fillStyle = COLORS.enemy; ctx.fillRect(x, y, w, 14);
+    ctx.fillStyle = COLORS.bg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x + w / 2, y + 8);
+    ctx.restore();
+  }
+  // an upgrade's icon: FP_ART.upgradeIcon when present, else a seal with its initial
+  function upgradeIcon(id, cx, cy, size, faded) {
+    if (ART && typeof ART.upgradeIcon === 'function') {
+      try { ART.upgradeIcon(ctx, id, cx, cy, size, { bg: COLORS.paper, ring: true }); return; } catch (err) { /* fall back */ }
+    }
+    var u = LOGIC.upgradeById(DATA, id), r = size / 2;
+    ctx.save();
+    ctx.fillStyle = COLORS.paper; ctx.beginPath(); ctx.arc(cx, cy, r * 0.92, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = COLORS.good; ctx.lineWidth = Math.max(1.2, size * 0.07); ctx.stroke();
+    ctx.lineWidth = Math.max(0.6, size * 0.025); ctx.beginPath(); ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = COLORS.good; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = font(size * 0.55, 'sc');
+    var ini = u ? u.name.split(/[\s']+/).filter(function (w) { return /^[A-Z]/.test(w); }).map(function (w) { return w.charAt(0); }).join('').slice(0, 2) : '?';
+    if (ini.length > 1) ctx.font = font(size * 0.42, 'sc');
+    ctx.fillText(ini, cx, cy + 1);
+    ctx.restore();
+  }
+  // the upgrades on in this run, as a small labelled stack (left of FIGHT)
+  function drawRunUpgrades(x, y) {
+    var ups = DATA.upgradesOn || [];
+    if (!ups.length) return;
+    ctx.fillStyle = COLORS.good; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = font(floorText(11), 'sc');
+    var cols = ups.length > 4 ? 2 : 1, s = 22, cx = x + (cols === 2 ? 0 : s / 2 + 2);
+    ctx.fillText('Yours', x + (cols === 2 ? s / 2 + 2 : s / 2 + 2), y - 9);
+    for (var i = 0; i < ups.length; i++) upgradeIcon(ups[i], x + s / 2 + (i % cols) * (s + 3), y + s / 2 + Math.floor(i / cols) * (s + 3), s);
+  }
+  function lockIcon(cx, cy, s) {
+    ctx.save();
+    ctx.strokeStyle = COLORS.ink; ctx.lineWidth = Math.max(1.5, s * 0.12);
+    ctx.beginPath(); ctx.arc(cx, cy - s * 0.12, s * 0.26, Math.PI, 0); ctx.stroke();
+    ctx.fillStyle = COLORS.ink; ctx.fillRect(cx - s * 0.38, cy - s * 0.12, s * 0.76, s * 0.55);
+    ctx.fillStyle = COLORS.paper; ctx.beginPath(); ctx.arc(cx, cy + s * 0.1, s * 0.08, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  function vignette(c, x, y, w, h) {
+    if (ART && typeof ART.vignette === 'function') {
+      try { ART.vignette(ctx, c.id, x, y, w, h); return; } catch (err) { /* fall back */ }
+    }
+    paperBox(x, y, w, h, { lw: 1.5, double: true });
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x + 5, y + 5, w - 10, h - 10); ctx.clip();
+    // a plain engraved horizon: hatched ground and a flag
+    ctx.strokeStyle = 'rgba(43,33,24,0.45)'; ctx.lineWidth = 0.8;
+    for (var i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(x, y + h * 0.62 + i * 4); ctx.lineTo(x + w, y + h * 0.6 + i * 4); ctx.stroke(); }
+    ctx.fillStyle = COLORS.ink; ctx.fillRect(x + w * 0.5, y + h * 0.18, 1.5, h * 0.44);
+    ctx.fillStyle = c.tier === 0 ? COLORS.good : c.tier === 3 ? COLORS.ochre : COLORS.enemy;
+    ctx.fillRect(x + w * 0.5 + 1.5, y + h * 0.18, w * 0.18, h * 0.16);
+    ctx.restore();
+  }
+  function mapBase(x, y, w, h) {
+    if (ART && typeof ART.mapBase === 'function') {
+      try { ART.mapBase(ctx, x, y, w, h); return; } catch (err) { /* fall back */ }
+    }
+    ART.paper(ctx, x, y, w, { h: h, dpr: devScale(), seed: 13 });
+    // the coast (ocean to the east), hatched sea
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(x + w * 0.9, y);
+    var pts = [[0.86, 0.1], [0.93, 0.16], [0.84, 0.3], [0.88, 0.42], [0.8, 0.5], [0.9, 0.58], [0.82, 0.7], [0.76, 0.84], [0.66, 1]];
+    pts.forEach(function (q) { ctx.lineTo(x + w * q[0], y + h * q[1]); });
+    ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y); ctx.closePath();
+    ctx.fillStyle = 'rgba(47,74,107,0.08)'; ctx.fill();
+    ctx.strokeStyle = COLORS.ink; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.restore();
+  }
+
+  // the map: the art kit's engraved chart with small seal markers at FP_ART.MAP_PLACES (nearest-marker tapping, labels
+  // placed beside them), or (no art kit map) a plain four-row layout. The full vignette is on the place card.
+  var MARK = 22, mapMarks = [];
+  function mapLayout() {
+    var hdr = 46, upH = 58, top = hdr, avail = H - hdr - upH, lf = floorText(13);
+    var content = Math.max(avail, Math.round(W / 0.6 * 0.88));   // the chart stretches at most ~12%, else the map scrolls
+    var AP = ART && ART.MAP_PLACES, P = [];
+    campaigns().forEach(function (c, i) {
+      var m = AP && AP[c.id] ? AP[c.id] : c.map || { x: 0.5, y: 0.5 };
+      if (!AP) { var r = Math.max(0, Math.min(3, Math.round((m.y - 0.08) / 0.8 * 3))); m = { x: m.x, y: (r + 0.5) / 4 }; }
+      P.push({ c: c, x: Math.max(MARK, Math.min(W - MARK, m.x * W)), y: top + m.y * content, i: i });
+    });
+    // push apart markers that crowd (they stay within a few px of their place)
+    for (var it = 0; it < 30; it++) for (var a = 0; a < P.length; a++) for (var b = a + 1; b < P.length; b++) {
+      var dx = P[b].x - P[a].x, dy = P[b].y - P[a].y, d = Math.sqrt(dx * dx + dy * dy) || 1, need = MARK + 8;
+      if (d >= need) continue;
+      var k = (need - d) / 2 / d; P[a].x -= dx * k; P[a].y -= dy * k; P[b].x += dx * k; P[b].y += dy * k;
+    }
+    // labels: the side with room (right, left, below, above), not over another marker or label
+    ctx.font = font(lf, false);
+    var boxes = P.map(function (p) { return { x: p.x - MARK / 2, y: p.y - MARK / 2, w: MARK, h: MARK }; });
+    function hits(r) { for (var q = 0; q < boxes.length; q++) { var o = boxes[q]; if (r.x < o.x + o.w && r.x + r.w > o.x && r.y < o.y + o.h && r.y + r.h > o.y) return true; } return r.x < 2 || r.x + r.w > W - 2 || r.y < top + 2 || r.y + r.h > top + content - 2; }
+    P.forEach(function (p) {
+      var nm = p.c.short && ctx.measureText(p.c.name).width > 120 ? p.c.short : p.c.name, tw = ctx.measureText(nm).width + 6, th = lf * 1.2;
+      var sub = lockShort(p.c), sw = 0;
+      if (sub) { ctx.font = font(floorText(11), 'it'); sw = ctx.measureText(sub).width + 6; ctx.font = font(lf, false); }
+      var bw = Math.max(tw, sw), bh = th + (sub ? floorText(11) * 1.15 : 0);
+      var opts = [{ x: p.x + MARK / 2 + 3, y: p.y - th / 2, al: 'left' }, { x: p.x - MARK / 2 - 3 - bw, y: p.y - th / 2, al: 'left' },
+                  { x: p.x - bw / 2, y: p.y + MARK / 2 + 2, al: 'left' }, { x: p.x - bw / 2, y: p.y - MARK / 2 - 2 - bh, al: 'left' }];
+      var pick = opts[0];
+      for (var o = 0; o < opts.length; o++) { var r = { x: opts[o].x, y: opts[o].y, w: bw, h: bh }; if (!hits(r)) { pick = opts[o]; break; } }
+      p.lab = { x: pick.x, y: pick.y, w: bw, h: bh, name: nm, sub: sub };
+      boxes.push({ x: pick.x, y: pick.y, w: bw, h: bh });
+    });
+    return { hdr: hdr, top: top, upH: upH, avail: avail, content: content, lf: lf, places: P };
+  }
+  function lockShort(c) {
+    if (isOpen(c)) return c.playable === false ? 'to come' : '';
+    return c.tier === 1 ? 'win Williamsburg' : c.tier === 2 ? 'win the early three' : 'win the middle three';
+  }
+  function drawMap() {
+    var M = mapLayout(), i;
+    ART.paper(ctx, 0, 0, W, { h: H, dpr: devScale(), seed: 12 });
+    ctx.fillStyle = COLORS.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    fitText('The Campaign Map', 14, M.hdr / 2, W - 120, 24, 'sc', cssToLogical(MIN_TITLE));
+    doubleRule(8, W - 8, M.hdr - 5);
+    var view = scrollBegin('map', M.top, H - M.upH, M.content, COLORS.bg);
+    mapBase(0, M.top, W, M.content);
+    var at = {};
+    M.places.forEach(function (p) { at[p.c.id] = p; });
+    ctx.save(); ctx.setLineDash([2, 4]); ctx.lineCap = 'round'; ctx.lineWidth = 2;
+    (DATA.mapRoad || []).forEach(function (e) {
+      var a = at[e[0]], b = at[e[1]];
+      if (!a || !b) return;
+      ctx.strokeStyle = isWon(e[0]) && isOpen(b.c) ? COLORS.good : 'rgba(43,33,24,0.5)';
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    });
+    ctx.restore();
+    mapMarks = [];
+    for (i = 0; i < M.places.length; i++) {
+      var p = M.places[i], c = p.c, open = isOpen(c), won = isWon(c.id), go = canMarch(c);
+      // the marker: a small seal (the art kit's roundel), dimmed and locked when shut
+      ctx.globalAlpha = go ? 1 : 0.55;
+      ctx.fillStyle = COLORS.paper; ctx.beginPath(); ctx.arc(p.x, p.y, MARK / 2 + 2, 0, Math.PI * 2); ctx.fill();
+      if (ART && typeof ART.vignette === 'function') ART.vignette(ctx, c.id, p.x - MARK / 2, p.y - MARK / 2, MARK, MARK, { ring: true });
+      else { ctx.fillStyle = c.tier === 0 ? COLORS.good : COLORS.enemy; ctx.beginPath(); ctx.arc(p.x, p.y, MARK / 2 - 2, 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = COLORS.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, MARK / 2 + 2, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+      if (go && !won) { ctx.lineWidth = 2.2 + Math.sin(screenTime * 3); ctx.strokeStyle = COLORS.ochre; ctx.beginPath(); ctx.arc(p.x, p.y, MARK / 2 + 6, 0, Math.PI * 2); ctx.stroke(); }
+      if (!go) lockIcon(p.x + MARK / 2, p.y + MARK / 2 - 2, 13);
+      if (won) drawMatchup('good', p.x + MARK / 2, p.y - MARK / 2, 14, 1);
+      var L = p.lab;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = font(M.lf, false);
+      outlinedText(L.name, L.x + 3, L.y, open ? COLORS.ink : COLORS.muted);
+      if (L.sub) { ctx.font = font(floorText(11), 'it'); outlinedText(L.sub, L.x + 3, L.y + M.lf * 1.2, COLORS.enemy); }
+      mapMarks.push({ id: c.id, x: p.x, y: p.y - (view.on ? view.y : 0), lab: { x: L.x, y: L.y - (view.on ? view.y : 0), w: L.w, h: L.h } });
+    }
+    scrollEnd(view);
+    var uy = H - M.upH;
+    ART.paper(ctx, 0, uy, W, { h: M.upH, dpr: devScale(), seed: 14, vignette: false });
+    doubleRule(8, W - 8, uy + 2);
+    ctx.fillStyle = COLORS.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = font(floorText(13), 'sc');
+    var ups = progress.upgrades;
+    ctx.fillText(ups.length ? 'Kept for good (yours only)' : 'Kept for good', 12, uy + 16);
+    if (!ups.length) { ctx.fillStyle = COLORS.muted; fitText('Win a campaign to keep an upgrade', 12, uy + 38, W - 24, floorText(14), 'it', floorText(11)); }
+    var step = Math.min(42, (W - 24) / Math.max(1, ups.length));
+    for (i = 0; i < ups.length; i++) {
+      var ux = 12 + step / 2 + i * step;
+      upgradeIcon(ups[i], ux, uy + 39, Math.min(30, step - 6));
+      hitboxes.push({ x: ux - Math.max(22, step / 2), y: uy + 17, w: Math.max(44, step), h: 41, action: { kind: 'upInfo', id: ups[i] } });
+    }
+    devCorner();
+    if (mapSel) drawPlaceCard(campOf(mapSel));
+    else if (mapInfo) drawUpgradeInfo(mapInfo);
+  }
+  // a tap on the map: the nearest marker within reach (44 px), or the label tapped
+  function markerAt(pt) {
+    var best = null, bd = 1e9, reach = Math.max(22, cssToLogical(26));
+    for (var i = 0; i < mapMarks.length; i++) {
+      var m = mapMarks[i], dx = pt.x - m.x, dy = pt.y - m.y, d = Math.sqrt(dx * dx + dy * dy);
+      var inLab = pt.x >= m.lab.x && pt.x <= m.lab.x + m.lab.w && pt.y >= m.lab.y - 4 && pt.y <= m.lab.y + m.lab.h + 4;
+      if (inLab) d = Math.min(d, reach - 1);
+      if (d < reach && d < bd) { bd = d; best = m.id; }
+    }
+    return best;
+  }
+  function featureLine(c) {
+    if (c.tutorial) return 'Plain gates only: the first campaign';
+    if (!c.featured || !DATA.gateKinds[c.featured]) return '';
+    return 'New: ' + DATA.gateKinds[c.featured].plural;
+  }
+  // the place card: name, years, one line of flavour, its starting army, the gate kind it features, March
+  function drawPlaceCard(c) {
+    if (!c) return;
+    var pw = W - 20, px = 10, tw = pw - 36, titleF = Math.max(cssToLogical(MIN_TITLE), 24), bodyF = floorText(16), smallF = floorText(14);
+    var fl = wrapText(c.flavour || '', tw, bodyF, 'it'), feat = featureLine(c), lock = lockLine(c), m = canMarch(c);
+    var sa = c.startArmy || (c.tutorial ? DATA._base.startArmy : null);
+    var vg = ART && typeof ART.vignette === 'function' ? 64 : 0;
+    var h = vg + 22 + titleF + 8 + smallF + 10 + fl.length * Math.round(bodyF * 1.3) + 12 + (sa ? smallF + 34 : 0) + (feat ? 30 : 0) + (lock ? 28 : 0) + 64;
+    dim();
+    var py = Math.max(6, H - h - 8);
+    var view = scrollBegin('mapcard', 0, H, py + h + 8, COLORS.paper);
+    sheet(px, py, pw, h);
+    if (vg) { ART.vignette(ctx, c.id, MID - 30, py + 14, 60, 60, { ring: true }); if (!canMarch(c)) lockIcon(MID + 26, py + 64, 18); if (isWon(c.id)) drawMatchup('good', MID + 28, py + 18, 20, 1); }
+    var y = py + vg + 22 + titleF / 2;
+    ctx.fillStyle = COLORS.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    fitText(c.name, MID, y, tw, titleF, 'sc', cssToLogical(MIN_TITLE));
+    y += titleF / 2 + 8 + smallF / 2;
+    ctx.fillStyle = COLORS.muted; fitText(c.years + (isWon(c.id) ? ' · won' : ''), MID, y, tw, smallF, 'num', smallF);
+    y += smallF / 2 + 10;
+    ctx.fillStyle = COLORS.ink; ctx.textBaseline = 'top';
+    drawLines(fl, MID, y, bodyF, 'it', Math.round(bodyF * 1.3));
+    y += fl.length * Math.round(bodyF * 1.3) + 6;
+    doubleRule(px + 18, px + pw - 18, y); y += 12;
+    ctx.textBaseline = 'middle';
+    if (sa) {
+      ctx.fillStyle = COLORS.muted; ctx.font = font(smallF, 'sc'); ctx.fillText('Starting army', MID, y + smallF / 2); y += smallF + 6;
+      var sa2 = {}; for (var k in sa) sa2[k] = sa[k];
+      if (!c.tutorial && progress.upgrades.indexOf('sergeant') >= 0) sa2.inf = (sa2.inf || 0) + 4;
+      armyRow(sa2, MID, y + 12, 17, null); y += 28;
+    }
+    if (feat) {
+      ctx.fillStyle = COLORS.ink;
+      if (c.featured) { ctx.font = font(floorText(16)); var fw = ctx.measureText(feat).width; kindIcon(c.featured, MID - fw / 2 - 14, y + 12, 20, COLORS.ink, COLORS.paper); ctx.textAlign = 'center'; fitText(feat, MID + 12, y + 12, tw - 30, floorText(16), false, floorText(11)); }
+      else fitText(feat, MID, y + 12, tw, floorText(16), 'it', floorText(11));
+      y += 30;
+    }
+    if (lock) { ctx.fillStyle = COLORS.enemy; fitText(lock, MID, y + 12, tw, floorText(16), 'it', floorText(11)); y += 28; }
+    var bw = m ? (pw - 56) / 2 : pw - 80;
+    if (m) { button(px + 20, py + h - 60, bw, 48, 'Back', 16, { kind: 'back' }, { fill: COLORS.muted });
+             button(px + 36 + bw, py + h - 60, bw, 48, 'March', 18, { kind: 'march', id: c.id }, { fill: COLORS.enemy }); }
+    else button(px + 40, py + h - 60, bw, 48, 'Back', 16, { kind: 'back' }, { fill: COLORS.muted });
+    scrollEnd(view);
+  }
+  function drawUpgradeInfo(id) {
+    var u = LOGIC.upgradeById(DATA, id);
+    if (!u) return;
+    var pw = W - 40, px = 20, tf = floorText(16), lines = wrapText(u.text, pw - 40, tf, 'it');
+    var h = 30 + 40 + 26 + lines.length * tf * 1.3 + 70, py = H - h - 70;
+    dim(); sheet(px, py, pw, h);
+    upgradeIcon(id, MID, py + 36, 38);
+    ctx.fillStyle = COLORS.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    fitText(u.name, MID, py + 74, pw - 30, 20, 'sc', cssToLogical(MIN_TITLE));
+    ctx.textBaseline = 'top'; drawLines(lines, MID, py + 90, tf, 'it', Math.round(tf * 1.3));
+    button(px + 50, py + h - 58, pw - 100, 46, 'Back', 16, { kind: 'back' }, { fill: COLORS.muted });
+  }
+
+  // "Choose one to keep": three upgrade cards (measured: text shrinks to its floors, then the page scrolls)
+  var UP_LEVELS = [{ title: 28, name: 20, text: 16, pad: 12, gap: 10, icon: 44 }, { title: 24, name: 18, text: 15, pad: 8, gap: 8, icon: 38 },
+                   { title: 20, name: 16, text: 13, pad: 6, gap: 6, icon: 32 }];
+  function upgradeLayout() {
+    var best = null;
+    for (var li = 0; li < UP_LEVELS.length; li++) {
+      var Lv = UP_LEVELS[li], tf = floorText(Lv.text), nf = Math.max(Lv.name, cssToLogical(MIN_TITLE)), tw = W - 24 - Lv.icon - 36;
+      var sub = wrapText('Kept for good in every campaign after this one. Yours only: the enemy never has them, and Williamsburg stays as it is.', W - 40, floorText(Lv.text), 'it');
+      var y = 18 + Lv.title + 10 + sub.length * Math.round(floorText(Lv.text) * 1.3) + 12, cards = [];
+      for (var i = 0; i < upick.offer.length; i++) {
+        var u = LOGIC.upgradeById(DATA, upick.offer[i]), tl = wrapText(u.text, tw, tf, 'it'), nl = wrapText(u.name, tw, nf, false);
+        var ch = Math.max(Lv.icon + Lv.pad * 2, Lv.pad * 2 + nl.length * nf * 1.15 + 4 + tl.length * tf * 1.28);
+        cards.push({ u: u, y: y, h: ch, tl: tl, nl: nl }); y += ch + Lv.gap;
+      }
+      best = { Lv: Lv, tf: tf, nf: nf, tw: tw, sub: sub, cards: cards, h: y + 40 };
+      if (best.h <= H) break;
+    }
+    return best;
+  }
+  function drawUpgrade() {
+    var L = upgradeLayout(), Lv = L.Lv, picked = upick.picked >= 0;
+    ART.paper(ctx, 0, 0, W, { h: H, dpr: devScale(), seed: 15 });
+    var view = scrollBegin('upgrade', 0, H, L.h, COLORS.bg);
+    ctx.fillStyle = COLORS.good; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    fitText(picked ? 'Kept for good' : 'Choose one to keep', MID, 18 + Lv.title / 2, W - 30, Lv.title, 'sc', cssToLogical(MIN_TITLE));
+    ctx.fillStyle = COLORS.ink; ctx.textBaseline = 'top';
+    drawLines(L.sub, MID, 18 + Lv.title + 8, L.tf, 'it', Math.round(L.tf * 1.3));
+    for (var i = 0; i < L.cards.length; i++) {
+      var C = L.cards[i], x = 12, w = W - 24, me = picked && i === upick.picked;
+      ctx.globalAlpha = picked && !me ? 0.35 : 1;
+      paperBox(x, C.y, w, C.h, { stroke: me ? COLORS.good : screenTime >= TAP_DELAY ? COLORS.ink : COLORS.disabled, lw: me ? 3 : 2 });
+      upgradeIcon(C.u.id, x + 12 + Lv.icon / 2, C.y + C.h / 2, Lv.icon);
+      var tx = x + 24 + Lv.icon, ty = C.y + (C.h - (C.nl.length * L.nf * 1.15 + 4 + C.tl.length * L.tf * 1.28)) / 2;
+      ctx.fillStyle = COLORS.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      drawLines(C.nl, tx, ty, L.nf, false, Math.round(L.nf * 1.15)); ty += C.nl.length * L.nf * 1.15 + 4;
+      ctx.fillStyle = COLORS.good; drawLines(C.tl, tx, ty, L.tf, 'it', Math.round(L.tf * 1.28));
+      ctx.globalAlpha = 1;
+      if (!picked) hitboxes.push({ x: x, y: C.y, w: w, h: C.h, action: { kind: 'upgrade', index: i } });
+    }
+    var last = L.cards[L.cards.length - 1];
+    ctx.fillStyle = COLORS.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    fitText(picked ? 'To the campaign map' : 'Tap one to keep it', MID, last.y + last.h + 22, W - 30, 17, 'it', floorText(11));
+    scrollEnd(view);
+  }
+
+  // the dev sheet: any campaign, any place, any upgrades, gate kinds, unlock / reset (measured, then it scrolls)
+  function drawDev() {
+    ART.paper(ctx, 0, 0, W, { h: H, dpr: devScale(), seed: 16 });
+    var C = campaigns(), kinds = Object.keys(DATA.gateKinds || {}), U = DATA.upgrades || [];
+    var bh = 44, gap = H < 560 ? 4 : 6, head = floorText(14), x = 10, w = W - 20, cw = (w - gap) / 2;
+    var nPlaces = (campOf(dev.camp).stages || DATA._base.stages).length;
+    var h = 50 + head + 8 + Math.ceil(C.length / 2) * (bh + gap) + head + 8 + (bh + gap) + head + 8 + Math.ceil(U.length / 2) * (bh + gap) +
+            head + 8 + (bh + gap) + (bh + gap) + 20 + 56 + 16;
+    var view = scrollBegin('dev', 0, H, h, COLORS.bg);
+    ctx.fillStyle = COLORS.enemy; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    fitText('Dev mode', 14, 24, W - 80, 26, 'sc', cssToLogical(MIN_TITLE));
+    button(W - 60, 4, 50, 40, 'Close', 12, { kind: 'devClose' }, { fill: COLORS.muted });
+    doubleRule(8, W - 8, 46);
+    var y = 54, i;
+    function headLine(t) { ctx.fillStyle = COLORS.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = font(head, 'sc'); ctx.fillText(t, x + 2, y + head / 2); y += head + 8; }
+    function toggle(bx, by, bw, label, on, action, disabled) {
+      ctx.globalAlpha = disabled ? 0.4 : 1;
+      paperBox(bx, by, bw, bh, { stroke: on ? COLORS.good : COLORS.ink, lw: on ? 3 : 1.2, fill: on ? '#E4EADB' : COLORS.paper });
+      ctx.fillStyle = on ? COLORS.good : COLORS.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      if (on) drawCheck(bx + 14, by + bh / 2, 12, COLORS.good, 2.5);
+      fitText(label, bx + 26, by + bh / 2 + 1, bw - 32, floorText(14), false, floorText(11));
+      ctx.globalAlpha = 1;
+      if (action && !disabled) hitboxes.push({ x: bx, y: by, w: bw, h: bh, action: action });
+    }
+    headLine('Campaign');
+    for (i = 0; i < C.length; i++) toggle(x + (i % 2) * (cw + gap), y + Math.floor(i / 2) * (bh + gap), cw, (C[i].short || C[i].name) + (C[i].playable === false ? ' (to come)' : ''), dev.camp === C[i].id, { kind: 'devCamp', index: i }, C[i].playable === false);
+    y += Math.ceil(C.length / 2) * (bh + gap);
+    headLine('Start at ' + (campOf(dev.camp).stageWord || 'street').toLowerCase());
+    var pwd = (w - gap * (nPlaces - 1)) / nPlaces;
+    for (i = 0; i < nPlaces; i++) toggle(x + i * (pwd + gap), y, pwd, String(i + 1), dev.at === i, { kind: 'devAt', index: i });
+    y += bh + gap;
+    headLine('Upgrades for this start' + (campOf(dev.camp).tutorial ? ' (none in Williamsburg)' : ''));
+    for (i = 0; i < U.length; i++) toggle(x + (i % 2) * (cw + gap), y + Math.floor(i / 2) * (bh + gap), cw, U[i].name, dev.upgrades.indexOf(U[i].id) >= 0, { kind: 'devUp', index: i });
+    y += Math.ceil(U.length / 2) * (bh + gap);
+    headLine('Gate types unlocked (saved)');
+    var kw = (w - gap * (kinds.length - 1)) / kinds.length;
+    for (i = 0; i < kinds.length; i++) toggle(x + i * (kw + gap), y, kw, DATA.gateKinds[kinds[i]].name, progress.kinds.indexOf(kinds[i]) >= 0, { kind: 'devKind', index: i });
+    y += bh + gap;
+    button(x, y, cw, bh, 'Unlock everything', 13, { kind: 'devAll' }, { fill: COLORS.good });
+    button(x + cw + gap, y, cw, bh, 'Reset progress', 13, { kind: 'devReset' }, { fill: COLORS.enemy });
+    y += bh + gap;
+    ctx.fillStyle = COLORS.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    fitText(dev.note || 'A dev start never saves a win', MID, y + 9, w, floorText(13), 'it', floorText(11));
+    y += 20;
+    button(x + 30, y, w - 60, 52, 'Start: ' + campName(dev.camp) + ', ' + (dev.at + 1), 16, { kind: 'devStart' }, { fill: COLORS.enemy });
+    scrollEnd(view);
+  }
+
   function drawTitle() {
     ART.paper(ctx, 0, 0, W, { h: H, dpr: devScale(), seed: 1 });
     ctx.textAlign = 'center';
@@ -4177,7 +4852,13 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     fitText('Face each enemy column with what beats it', W / 2, H * 0.71, W - 24, 19, 'it', 12);
-    button(W / 2 - 115, H * 0.79, 230, 60, 'Tap to start', 24, null, { fill: COLORS.enemy });
+    if (mapOpen()) {
+      // after Williamsburg is won: the map, or Williamsburg again
+      var by = Math.min(H * 0.77, H - 118);
+      button(W / 2 - 115, by, 230, 54, 'Campaign map', 22, { kind: 'map' }, { fill: COLORS.enemy });
+      button(W / 2 - 95, by + 62, 190, 46, 'Williamsburg', 17, { kind: 'wburg' }, { fill: COLORS.muted });
+    } else button(W / 2 - 115, H * 0.79, 230, 60, 'Tap to start', 24, null, { fill: COLORS.enemy });
+    devCorner(true);
   }
 
   // What did the damage, in plain words: the two biggest enemy-type -> our-type kill counts.
@@ -4223,6 +4904,9 @@
       return;
     }
     if (screen === 'title') { drawTitle(); return; }
+    if (screen === 'map') { drawMap(); return; }
+    if (screen === 'upgrade' && upick) { drawUpgrade(); return; }
+    if (screen === 'dev') { drawDev(); return; }
     if (screen === 'draft' && draft) { drawDraft(true); return; }
     if (screen === 'crier' && crier && crier.mode === 'draft' && draft) {
       drawDraft(false);    // the draft stays behind the sheet; only the sheet takes taps
@@ -4267,6 +4951,7 @@
     drawHud(hudArmy, screen === 'run' || screen === 'line' || screen === 'battle');
     drawStageBanner();
     drawSteerCaption();
+    drawKindCaption();
     if (screen === 'battle') {
       // drawn above
     } else if (screen === 'crier' && crier) {
@@ -4384,6 +5069,11 @@
       var ropts = Object.assign({ seconds: secs, chain: chain, actions: o.actions || [] }, o.opts || {});
       return MUSIC.render(o.id, ropts).then(function (r) { var st = stat(r.buffer); st.ms = Math.round(r.ms); st.stats = r.stats; return st; });
     };
+    // campaigns: start one (at a place), set the saved progress (null = blank), read it back
+    window.__fpCampaign = function (id, at, ups) { if (ups) { dev.upgrades = ups.slice(); newRun(id, at || 0, true); } else newRun(id, at || 0, false); return DATA.campaign ? DATA.campaign.id : null; };
+    window.__fpProgress = function (obj) { if (obj !== undefined) { progress = cleanProgress(obj || {}); saveProgress(); } return JSON.parse(JSON.stringify(progress)); };
+    window.__fpScreen = function (s) { if (s === 'map') openMap(); else if (s === 'dev') openDev(); else if (s === 'upgrade') openUpgradePick(curCamp); else if (s === 'title') setScreen('title'); return screen; };
+    window.__fpStorage = function () { return storageOK; };
     window.__fpJump = function (index, army, deck) {
       newRun();
       if (army) { run.army = LOGIC.addUnits(army, 'inf', 0); run.gathered = LOGIC.armyTotal(run.army); }
@@ -4401,6 +5091,9 @@
     return { rm: reduceMotion, tr: line ? line.tr : -1, poses: POSE, voices: eng ? eng.ends.length : 0, audio: audio ? audio.state : String(audio), muted: muted,
              shake: shake, crierReport: crier ? crier.report : run && run.stageCrier ? run.stageCrier.report : null, streets: run ? run.streets.length : 0,
              screen: screen, stage: run ? run.stageIndex : -1, army: run ? run.army : null,
+             camp: run ? run.camp : null, dev: devActive(), ups: DATA.upgradesOn || [], mods: DATA.mods || null, pool: DATA.draftPool || null,
+             upick: upick ? { offer: upick.offer.slice(), picked: upick.picked } : null, mapSel: mapSel, marks: mapMarks.map(function (m) { return { id: m.id, x: m.x, y: m.y }; }),
+             pairs: pairs.map(function (p) { return { l: p.left.id, r: p.right.id, chosen: p.chosen, result: p.result ? { kind: p.result.kind, gained: p.result.gained, paid: p.result.paid, lost: p.result.lost, win: p.result.win } : null }; }),
              slots: line ? line.slots.map(function (p) { return p ? p.type + p.n + (p.half ? 'h' : '') : null; }) : null,
              eres: bt ? { state: bt.eres.state, lane: bt.eres.lane, type: bt.eres.type, n: bt.eres.n } : null,
              steps: bt ? bt.steps.slice() : [], geom: { E: FIELD_E, P: FIELD_P, resTop: RES_TOP, H: H },
