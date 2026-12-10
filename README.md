@@ -9,10 +9,10 @@ with no assets, so it can be published as a Claude artifact or hosted anywhere.
 
 | Folder | What is in it |
 | --- | --- |
-| `game/` | The game: `src/data.js` (tuning, streets, music settings), `src/logic.js` (rules and battle simulation), `src/game.js` (drawing, input, sound), `src/history.js` (Town Crier items), `build.py` |
+| `game/` | The game: `src/data.js` (tuning, streets, music settings, Historic Battles numbers, Skirmish starting armies), `src/logic.js` (rules and battle simulation, Quick Battle armies), `src/game.js` (drawing, input, sound), `src/history.js` (Town Crier items), `src/campaign-history.js` and `src/historic-battles.js` (the history agent's text), `build.py` |
 | `art/` | The art kit `assets.js` (global `FP_ART`: figures, icons, gates, effects), the art direction notes and the asset sheet |
 | `music/` | `tunes.js` (period tunes and drum parts), `music.js` (the fife-and-drum engine, global `FP_MUSIC`), research notes, a listening test page |
-| `tools/` | `bot.js`: plays the rules without a browser to check balance |
+| `tools/` | `bot.js`: plays the rules without a browser to check balance; `quick-bot.js`: the same for Quick Play; `skirmish-data.sh`: rebuilds the Skirmish starting armies |
 | `docs/` | `CURRENT-GAME.md` (how the game works now), design briefs and adviser notes, older planning docs |
 | `archive/` | The earlier build without same-rules ranks, splitting and enemy reserves |
 
@@ -23,7 +23,7 @@ cd game && python3 build.py      # writes game/dist/index.html (committed, ready
 ```
 
 Open `game/dist/index.html` in a browser, ideally at phone size. Adding `#test` to the URL enables test hooks
-(`window.__fpJump`, `window.__fpState()`, `window.__fpMusic()`).
+(`window.__fpJump`, `window.__fpState()`, `window.__fpMusic()`, `window.__fpQuick(mode, opts)`).
 
 ## Check
 
@@ -34,6 +34,10 @@ node tools/bot.js 300 person saratoga rand3        # randN: every run draws its 
 node tools/bot.js 300 person cowpens rand4         # tier 2 opens trade / risk / multiplier gates by default (KINDS=...)
 node tools/bot.js 300 person yorktown rand7        # Yorktown: all six gate kinds
 node tools/bot.js 200 careless
+node tools/quick-bot.js battle 500                 # Quick Battle fairness per size band (person-like and smart bots)
+node tools/quick-bot.js historic 400               # each historic battle: win / silver / gold rates
+node tools/quick-bot.js skirmish 200               # Skirmish: a sample of places
+sh tools/skirmish-data.sh                          # rebuild FP_DATA.skirmish from bot runs (after changing a campaign)
 node music/check-tunes.js        # every bar of every tune adds up
 cd music && python3 build-test.py   # builds the listening page to music/dist/index.html
 ```
@@ -47,6 +51,9 @@ cd music && python3 build-test.py   # builds the listening page to music/dist/in
   a whole-war Victory sheet. Winning a campaign adds its gate kind to every other campaign (never Williamsburg).
 - Upgrades: one of three kept for good after each first win; tier-2 and Yorktown enemies carry upgrades of their own
   from the same list, shown beside their line.
+- Quick Play (title, always; small link on the map): Quick Battle (a random fair battle, straight to the line-up),
+  Skirmish (one place of any campaign, set-up screen, march and fight), Historic Battles (six fixed fights with medals
+  and "what really happened"). Never writes campaign wins or upgrades. See docs/CURRENT-GAME.md.
 - Progress is saved in localStorage under `fife-and-powder-progress-v1` (fields are only ever added). With storage
   blocked the game still works for the session.
 - Dev sheet: "Dev" on the title or map: any campaign, any place, any upgrades, gate kinds, unlock all, reset.

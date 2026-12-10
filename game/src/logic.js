@@ -1471,7 +1471,118 @@ var FP_LOGIC = (function () {
     }
     return best;
   }
+  // ---------- Quick Play (2026-12-10): Quick Battle armies, and a one-place "campaign" for every Quick Play mode ----------
+  // Nothing here changes a rule: a quick battle is an ordinary two-rank place with a reserve on both sides, its enemy
+  // built by the same rules as the campaign lines (at most two pieces per type, a split type in halves, a rear rank only
+  // behind a front, the reserve one piece).
+  var QB_SIZE = { small: 40, medium: 80, large: 130 };
+  // enemy strength against ours (worth), per difficulty: tuned so the person-like bot wins about half of Even battles
+  var QB_K = { even: 1.18, outnumbered: 1.42, favoured: 0.98 };
+  function qbMix(rng) {
+    // a sensible mix: Infantry the most, Cannons the fewest, Cavalry in between (shares of the soldiers)
+    var si = 0.34 + 0.3 * rng(), sa = 0.1 + 0.14 * rng(), sc = Math.max(0.12, 1 - si - sa), t = si + sa + sc;
+    return { inf: si / t, cav: sc / t, art: sa / t };
+  }
+  function qbCounts(mix, worth) {
+    // soldiers of each type so that their worth adds up to `worth`
+    var per = mix.inf * WORTH.inf + mix.cav * WORTH.cav + mix.art * WORTH.art, n = worth / per;
+    return { inf: Math.max(3, Math.round(n * mix.inf)), cav: Math.max(2, Math.round(n * mix.cav)), art: Math.max(2, Math.round(n * mix.art)) };
+  }
+  function armyWorth(a) { return (a.inf || 0) * WORTH.inf + (a.cav || 0) * WORTH.cav + (a.art || 0) * WORTH.art; }
+  function halves(t, n) { var hi = Math.ceil(n / 2); return [{ type: t, n: hi }, { type: t, n: n - hi }]; }
+  function shuffled(a, rng) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = pickIndex(i + 1, rng), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+  // the enemy's line from its army, one of the four shapes the campaign places use (lanes shuffled or mirrored)
+  function qbLine(E, rng) {
+    var shape = pickIndex(4, rng), cols = [null, null, null], res = null, T = shuffled(TYPE_OF, rng), mirror = rng() < 0.5, h, g, c;
+    if (shape === 0) {
+      // two columns and an open lane, the third type whole in reserve (places 1-3)
+      var lanes = shuffled([0, 1, 2], rng);
+      cols[lanes[0]] = { type: T[0], n: E[T[0]] }; cols[lanes[1]] = { type: T[1], n: E[T[1]] }; res = { type: T[2], n: E[T[2]] };
+    } else if (shape === 1) {
+      // three columns, one type split between a lane and the reserve (place 4)
+      h = halves(T[0], E[T[0]]);
+      var L3 = shuffled([{ type: T[1], n: E[T[1]] }, { type: T[2], n: E[T[2]] }, h[0]], rng);
+      cols = L3; res = h[1];
+    } else if (shape === 2) {
+      // Infantry in two lanes, Cannons behind one of them, Cavalry split between the third lane and the reserve (place 5)
+      h = halves('inf', E.inf); c = halves('cav', E.cav);
+      cols = [h[0], { parts: [h[1], { type: 'art', n: E.art }] }, c[0]]; res = c[1];
+      if (rng() < 0.5) { var t0 = cols[0]; cols[0] = cols[1]; cols[1] = t0; }
+    } else {
+      // two stacks: Infantry with Cannons behind on both flanks, Cavalry split between the centre and the reserve (place 6)
+      h = halves('inf', E.inf); g = halves('art', E.art); c = halves('cav', E.cav);
+      cols = [{ parts: [h[0], g[0]] }, c[0], { parts: [h[1], g[1]] }]; res = c[1];
+    }
+    if (mirror) cols = [cols[2], cols[1], cols[0]];
+    return { cols: cols, reserve: res && res.n > 0 ? res : null, shape: shape };
+  }
+  // a small seeded generator (the line's lanes stay the same while the enemy is scaled)
+  function qbRng(seed) { var s = (seed * 4294967296) | 0; return function () { s = s + 0x6D2B79F5 | 0; var t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  // the field the game uses for a two-rank place with an enemy reserve (game.js setGeom)
+  var QB_GEOM = { laneX: [71, 180, 289], laneW: 92, yE: 212, yP: 398, resX: 180, resY: 530, resW: 136 };
+  // how one battle went for us, -1 (wiped out, they all stand) .. +1 (all of ours stand)
+  function qbMargin(army, enemy, rng) {
+    var s = markerLine(army, enemy.cols, { res: true, deep: false, maxSplits: 0 });
+    var r = simulateSides(sideOfSlots(s, true), enemy, rng, QB_GEOM, { reserve: true, lane: 'need', at: 3, keep: true });
+    var R = battleReport(r.b, 0.5);
+    return r.winner === 0 ? R.now / Math.max(1, R.start) : -R.enemyLeft / Math.max(1, R.enemyStart);
+  }
+  var QB_AIM = { even: -0.05, outnumbered: -0.35, favoured: 0.25 }, QB_TRIES = 4;
+  // a random fair battle: { army, enemy: { cols, reserve }, size, diff, tries }. o: { size, diff }. The enemy is built from
+  // its own random mix and shape, sized by worth, then scaled (up to QB_TRIES quick simulations of a line chosen by the
+  // seals) until a plain line ends close to the aim for the difficulty.
+  function quickBattle(rng, o) {
+    if (typeof rng !== 'function') rng = Math.random;
+    o = o || {};
+    var size = QB_SIZE[o.size] ? o.size : 'medium', diff = QB_K[o.diff] ? o.diff : 'even';
+    var target = QB_SIZE[size] * (0.9 + 0.2 * rng());
+    var mine = qbCounts(qbMix(rng), target * 1.45);   // ~1.45 worth per soldier in a typical mix
+    var mixE = qbMix(rng), lineSeed = rng(), k = QB_K[diff], aim = QB_AIM[diff], line = null, tries = 0;
+    for (var t = 0; t < (o.tries === undefined ? QB_TRIES : o.tries) + 1; t++) {
+      line = qbLine(qbCounts(mixE, armyWorth(mine) * k), qbRng(lineSeed));
+      if (t === (o.tries === undefined ? QB_TRIES : o.tries)) break;
+      var m = qbMargin(mine, line, rng);
+      tries++;
+      if (Math.abs(m - aim) < 0.12) break;
+      k *= Math.max(0.6, Math.min(1.6, 1 + 0.6 * (m - aim)));
+    }
+    return { army: mine, enemy: { cols: line.cols, reserve: line.reserve }, shape: line.shape, size: size, diff: diff, tries: tries };
+  }
+  // a one-place "campaign" for Quick Play: spec { id, name, theme, tunes, pace, stage, startArmy, starterDeck, kinds,
+  // upgrades, enemyUpgrades }. Sets the same live fields as applyCampaign (no draft pool, no start bonuses); applying a
+  // real campaign afterwards restores everything as before.
+  function applyQuick(D, spec) {
+    if (!D._base) D._base = { stages: D.stages, startArmy: D.startArmy, starterDeck: D.starterDeck, stragglers: D.stragglers,
+                              scoutCost: D.scoutCost, streets: D.music && D.music.streets,
+                              minI: D.music && D.music.streetMinIntensity, title: D.music && D.music.title };
+    var B = D._base, ups = spec.upgrades || [];
+    var camp = { id: spec.id || 'quick', name: spec.name || 'Quick Play', quick: true, tutorial: false, theme: spec.theme || 'williamsburg',
+                 stageWord: spec.stageWord || 'Place', pace: spec.pace || 1, featured: null, years: spec.years || '' };
+    D.campaign = camp;
+    D.stages = [spec.stage];
+    D.startArmy = spec.startArmy || { inf: 0, cav: 0, art: 0 };
+    D.starterDeck = spec.starterDeck && spec.starterDeck.length ? spec.starterDeck : B.starterDeck;
+    D.stragglers = B.stragglers; D.scoutCost = B.scoutCost; D.noFog = false;
+    if (D.music) { D.music.streets = [spec.tune || (spec.tunes && spec.tunes[0]) || B.streets[0]]; D.music.streetMinIntensity = [spec.minIntensity || 0]; }
+    D.draftPool = [];
+    D.kindsOpen = (spec.kinds || []).slice();
+    D.upgradesOn = ups.slice();
+    D.mods = upgradeMods(D, ups);
+    for (var i = 0; i < ups.length; i++) { var u = upgradeById(D, ups[i]); if (u && u.stragglers) D.stragglers = u.stragglers; }
+    D.enemyUpgrades = (spec.enemyUpgrades || []).slice();
+    D.emods = upgradeMods(D, D.enemyUpgrades);
+    return camp;
+  }
+  // medal by soldiers left standing: 0 none (lost), 1 bronze (won), 2 silver, 3 gold. medals: { silver, gold }
+  function medalFor(won, standing, medals) {
+    if (!won) return 0;
+    if (medals && standing >= medals.gold) return 3;
+    if (medals && standing >= medals.silver) return 2;
+    return 1;
+  }
+
   var api = {
+    quickBattle: quickBattle, applyQuick: applyQuick, medalFor: medalFor, armyWorth: armyWorth, QB_SIZE: QB_SIZE, QB_K: QB_K,
     battleReport: battleReport, armyAfter: armyAfter,
     cloneSlots: cloneSlots, normalizeSlots: normalizeSlots, swapSlotsPure: swapSlotsPure, splitDest: splitDest,
     canSplit: canSplit, splitPure: splitPure, joinPure: joinPure, sideOfSlots: sideOfSlots,

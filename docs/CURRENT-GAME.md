@@ -61,3 +61,49 @@ Saving: localStorage key `fife-and-powder-progress-v1` { won, upgrades, kinds, p
 leader lines. Dev sheet unchanged in use; all eight campaigns are startable from it.
 Person-bot targets met (2026-12-09): early three 18-26% with none, 44-52% with three; tier 2 29-36% with four,
 45-52% with six; Yorktown 31% with seven; reach place 4 >= 87% everywhere.
+
+## Update 2026-12-10: Quick Play (branch `quick-play`, BRIEF-quick-play.md)
+The owner's three picks from the "jump straight into a battle" ideas. A green "Quick Play" button on the title (always,
+even on a fresh save, under "Tap to start" / "Campaign map") and a small "Quick Play" link in the map header open the Quick
+Play sheet: Quick Battle, Skirmish, Historic Battles (one line and a time each, plus a tally once played). Taps from a
+fresh title: Quick Battle line-up 2; Skirmish set-up 2 (march 3); Historic Battles list 2 (a battle's card 3, line-up 4).
+Every mode is a one-place "campaign" (LOGIC.applyQuick) using the same line-up, battle and report; no new battle rules.
+Its report keeps the rows, their line and the reason, then: the tally (Quick Battle, Skirmish) or the medal (Historic),
+and Again (same mode: new roll / same place / same battle), Change (that mode's set-up), Back (the Quick Play sheet).
+The report waits for a tap and the line-up never starts by itself in Quick Play. No draft, no Town Crier.
+- Quick Battle: a random backdrop (any of the eight themes) and tune, a random fair pair (LOGIC.quickBattle): size band
+  small ~40 / medium ~80 / large ~130 soldiers of ours (the first is medium, then random), a random sensible mix per side
+  (Infantry most, Cannons fewest), the enemy in one of the four campaign line shapes (two columns + a whole reserve;
+  three columns, one type split with the reserve; Infantry in two lanes with Cannons behind one and Cavalry split with
+  the reserve; two Infantry-and-Cannons stacks with Cavalry split centre / reserve), always two ranks and a reserve on
+  both sides. Its size is set by worth, then up to four quick simulations of a plain seal-chosen line scale it until
+  that line ends near the aim (Even a coin flip; Outnumbered worse; Favoured better). Set-up: "Set-up" and "New" beside
+  FIGHT; Set-up opens one row of controls over the header: size, difficulty, fog, and "Upgrades" (only if any are owned,
+  off by default); any change rolls a new battle. Fog: one column and its seal shown, the rest from FIGHT (there is no
+  march to scout on).
+- Skirmish: set-up (measured, scrolls): campaign as a row of vignettes, place as six numbered seals with names, gate
+  types (plain always; six toggles, default two at random), "Use my upgrades" if owned, the army you arrive with and
+  their line, Random / March. Start: FP_DATA.skirmish (tools/skirmish-data.sh: median per type of the person-like bot's
+  army on arriving at that place, and its gates: starter gates plus the most common drafted gate at each draft; upgrades
+  as typical by then: none early, four in tier 2, seven at Yorktown; battle upgrades off unless switched on). Gates of a
+  kind switched off are dropped; a kind switched on and absent adds its draft gates. The place's enemy, fog, music,
+  backdrop and enemy upgrades are as in the campaign.
+- Historic Battles: FP_DATA.historic (numbers) + FP_HISTORIC (game/src/historic-battles.js, the history agent's text).
+  List of six cards (vignette, title, year, place, best medal) with "Stylised battles on real ground"; a card opens a
+  sheet (briefing, both armies, medal thresholds, best) with "Form the line". After the battle: the medal (Bronze a
+  win; Silver / Gold by our men left standing) and "What really happened" (the afterword in full, sources small).
+- Saved under the same key, new field only: quick { qb: [won, played], sk: [won, played], best: { id: medal }, taught }.
+  Quick Play never writes campaign wins, kinds, records or upgrades. The first Quick Play line-up of a fresh save
+  (Williamsburg not won) shows the seal caption, the reserve captions and the two-rank captions with "Show me" once.
+- Test hook: __fpQuick('sheet' | 'battle' | 'historic' | 'hist' | 'skirm' | 'skirmish', opts).
+- Bots (tools/quick-bot.js, 2026-12-10). Quick Battle Even, 500 generated battles per band, person-like bot 8 tries
+  each: small 46.7%, medium 50.9%, large 48.1%; smart bot (every 4th battle) 62% / 82% / 83%. Per battle the chance is
+  two-humped (the line decides): about 27% of battles under 20%, 25% over 80%. Medium Outnumbered 10% (smart 34%),
+  Favoured 74% (smart 95%): Outnumbered is probably too harsh. Fog and upgrades not measured.
+  Historic (400 runs, person-like / smart): Breed's Hill win 47% silver+ 21% gold 5% / smart gold 29%; Trenton 47 / 21 / 5
+  (smart gold 32%); Bemis Heights 56 / 19 / 6 (smart wins only 37%, gold 4%); Stony Point 50 / 19 / 6 (smart gold 78%);
+  Cowpens 45 / 20 / 5 (smart gold 33%); Redoubt 10 55 / 22 / 6 (smart gold 24%).
+  Skirmish (person-like, 200 each, the place's own kind): Williamsburg 4 83%, Boston 2 99%, Boston 5 84%, Trenton 3 99%,
+  Saratoga 4 98%, Saratoga 6 28%, Stony Point 3 100%, Marion 4 100%, Cowpens 5 41%, Yorktown 2 100%, Yorktown 6 11%
+  (late tier-2 / Yorktown places are hard without the battle upgrades a campaign player would have).
+  Williamsburg and Boston `node tools/bot.js 300 person` identical to before (23%, 25%).

@@ -84,6 +84,7 @@ function play(cfg, seed){
   for(let s=0;s<STOP;s++){
     const st=D.stages[s], res=!!st.reserve; if(!st.fog){ fog=[true,true,true]; resHidden=false; }
     (out.arrive=out.arrive||[]).push(L.armyTotal(army));
+    if (process.env.DUMP) { (out.arr=out.arr||[]).push(Object.assign({},army)); (out.decks=out.decks||[]).push(deck.slice()); }   // Skirmish data (tools/skirmish-data.sh)
     const nd=need(st, fog, resHidden);
     const pairs=L.dealTypedPairs(deck, st.gatePairs, unit, st.gateTypes, rng, id=>card(id).draft?D.draftWeight:1);
     if (just) L.ensureCard(pairs, just, D.draftGuarantee, unit, rng);
@@ -152,6 +153,14 @@ if (isMainThread) {
       console.log(`${cfg.padEnd(9)} died@1-6: ${died.slice(1,7).join(' ')} won ${died[7]} (${(died[7]/N*100).toFixed(0)}%) | clear ${clear.join(' ')} | reach S4 ${((N-died[1]-died[2]-died[3])/N*100).toFixed(0)}% | losses naming their reserve ${losses.length?(resL/losses.length*100).toFixed(0):0}% | S5-6 lines: split ${u.length?(sp/u.length*100).toFixed(0):0}% rear ${u.length?(sk/u.length*100).toFixed(0):0}% reserve-to-stack ${u.length?(rr/u.length*100).toFixed(0):0}% | median army at S1-6 ${sizes.join(' ')} | report mismatches ${bad} | ${((Date.now()-t0)/1000).toFixed(0)}s`);
       if (cfg==='person') for (const ss of [4,5]) { const a=u.filter(x=>x.s===ss&&x.sug), b=u.filter(x=>x.s===ss&&!x.sug); console.log(`   S${ss+1} with Suggest ${a.length?(a.filter(x=>x.won).length/a.length*100).toFixed(0):'-'}% (${a.length}) without ${b.length?(b.filter(x=>x.won).length/b.length*100).toFixed(0):'-'}% (${b.length})`); }
       if (process.env.REASONS) { const by={}; losses.forEach(r=>{const k='S'+r.stage+' '+r.reason; by[k]=(by[k]||0)+1;}); Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,+process.env.REASONS).forEach(e=>console.log('   ',e[1],e[0])); }
+      if (process.env.DUMP && cfg==='person') {
+        // per place: the median army arriving (per type) and the deck (starter gates plus the most common drafted gate at each draft)
+        const places=[];
+        for (let k=0;k<6;k++){ const R=all.filter(r=>r.arr&&r.arr.length>k); if(!R.length) break; const a={}; ['inf','cav','art'].forEach(t=>a[t]=med(R.map(r=>r.arr[k][t])));
+          const deck=R[0].decks[0].slice(); for (let d=1; d<=k; d++){ const cnt={}; R.forEach(r=>{ const id=r.decks[d][r.decks[d].length-1]; cnt[id]=(cnt[id]||0)+1; }); deck.push(Object.keys(cnt).sort((x,y)=>cnt[y]-cnt[x])[0]); }
+          places.push({army:a, deck, n:R.length}); }
+        require('fs').writeFileSync(process.env.DUMP, JSON.stringify(places));
+      }
       if (process.env.EX) all.slice(0,+process.env.EX).forEach(r=>console.log('   ', r.log.join(' | ')));
     }
   })();

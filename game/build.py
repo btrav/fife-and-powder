@@ -12,7 +12,7 @@ MUSIC = root.parent / "music"
 EXTERNAL = {"assets.js": ART, "tunes.js": MUSIC / "tunes.js", "music.js": MUSIC / "music.js"}
 html = (src / "index.html").read_text(encoding="utf-8")
 
-OPTIONAL = {"campaign-history.js"}   # the history agent's file: inlined when it exists, else the tag is dropped
+OPTIONAL = {"campaign-history.js", "historic-battles.js"}   # the history agent's file: inlined when it exists, else the tag is dropped
 
 def inline(m):
     name = m.group(1)
@@ -27,8 +27,8 @@ def inline(m):
     return "<script>\n/* " + name + " */\n" + code + "\n</script>"
 
 out, n = re.subn(r'<script\s+src="([^"]+)"\s*>\s*</script>', inline, html)
-if n < 8:
-    sys.exit(f"expected 8 script tags, inlined {n}")
+if n < 9:
+    sys.exit(f"expected 9 script tags, inlined {n}")
 if not out.lstrip().lower().startswith("<!doctype html>"):
     sys.exit("index.html must begin with <!DOCTYPE html>")
 ext = [u for u in re.findall(r'(?:src|href)="(https?:[^"]+)"', out) if not u.startswith("https://fonts.googleapis.com/")]

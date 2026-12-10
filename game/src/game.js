@@ -229,7 +229,9 @@
   var curCamp = 'williamsburg';
   // fields added 2026-12-09 (same key, old saves load as before): record { campId: { raised, fell } } from each campaign's
   // last winning run (the ending's whole-war record), warWon (Yorktown won once)
-  function blankProgress() { return { won: {}, upgrades: [], kinds: [], picked: {}, seenKinds: {}, record: {}, warWon: false }; }
+  // fields added 2026-12-10 (Quick Play): quick { qb: [won, played], sk: [won, played], best: { historicId: medal 1-3 }, taught }
+  function blankQuick() { return { qb: [0, 0], sk: [0, 0], best: {}, taught: false }; }
+  function blankProgress() { return { won: {}, upgrades: [], kinds: [], picked: {}, seenKinds: {}, record: {}, warWon: false, quick: blankQuick() }; }
   function cleanProgress(o) {
     var p = blankProgress();
     if (!o || typeof o !== 'object') return p;
@@ -244,6 +246,12 @@
       if (r && LOGIC.findCampaign(DATA, k)) p.record[k] = { raised: Math.max(0, r.raised | 0), fell: Math.max(0, r.fell | 0) };
     }
     p.warWon = !!o.warWon;
+    var q = o.quick;
+    if (q && typeof q === 'object') {
+      ['qb', 'sk'].forEach(function (k) { if (q[k] && q[k].length === 2) p.quick[k] = [Math.max(0, q[k][0] | 0), Math.max(0, q[k][1] | 0)]; });
+      if (q.best && typeof q.best === 'object') for (k in q.best) if ((q.best[k] | 0) > 0) p.quick.best[k] = Math.min(3, q.best[k] | 0);
+      p.quick.taught = !!q.taught;
+    }
     return p;
   }
   var progress = blankProgress(), storageOK = false;
@@ -371,7 +379,16 @@
       taught.deep = taught.rearDone = taught.splitDone = true; taught.picks = Math.max(2, taught.picks || 0);
       hintSeen = true;
     }
-    run = {
+    run = blankRun(devRun);
+    if (!tutorial()) run.flankStreets = 1;   // flank arrows still show, the slow-motion caption does not
+    crier = null;
+    draft = null;
+    var at = Math.max(0, Math.min(DATA.stages.length - 1, startAt | 0));
+    if (at > 0) run.army = startArmyAt(at);
+    startStage(at);
+  }
+  function blankRun(devRun) {
+    return {
       stageIndex: 0,
       army: startArmy(),
       deck: DATA.starterDeck.slice(),   // card ids; the draft pushes onto this
@@ -391,12 +408,6 @@
       victoryCrier: null,   // the final stage's lesson on the Victory screen (no bonus)
       camp: curCamp, dev: !!devRun
     };
-    if (!tutorial()) run.flankStreets = 1;   // flank arrows still show, the slow-motion caption does not
-    crier = null;
-    draft = null;
-    var at = Math.max(0, Math.min(DATA.stages.length - 1, startAt | 0));
-    if (at > 0) run.army = startArmyAt(at);
-    startStage(at);
   }
 
   // Seconds between gate pairs for a stage: 4.5, 4.2, 3.9, 3.6, 3.3, 3.0 for six stages; linear otherwise.
@@ -738,6 +749,7 @@
     // short captions the first time something new appears on the line-up (each once per session)
     var caps = [], stack = -1;
     for (var m = 0; m < 3; m++) if (run.cols[m] && run.cols[m].mixed && stack < 0) stack = m;
+    if (run.quick && run.quick.teach) { caps.push({ text: 'Seals: STRONG beats what it faces, WEAK loses', kind: '' }); run.quick.teach = false; }
     if (res && !taught.reserve) { caps.push({ text: 'One block waits behind: reserve', kind: 'res' }); taught.reserve = true; }
     if (run.eres && !taught.eres) { caps.push({ text: 'They hold a reserve too', kind: 'eres' }); taught.eres = true; }
     var deepNow = deep(), helper = null;
@@ -751,7 +763,7 @@
     } else if (deepNow) helper = 'Suggest'; else if (run.stageIndex === 1 && !taught.uneven) { caps.push({ text: 'Their line is uneven', kind: '' }); taught.uneven = true; }
     // the last street frame, to fade out over the field (skipped with reduced motion)
     transSnap = null;
-    if (!reduceMotion) {
+    if (!reduceMotion && !(run.quick && !run.quick.march)) {
       try {
         transSnap = document.createElement('canvas');
         transSnap.width = canvas.width; transSnap.height = canvas.height;
@@ -940,6 +952,7 @@
     if (!line) return;
     normalizeLine();
     run.pieces = line.slots.slice();
+    if (run.qfog) { run.revealed = run.qfog.map(function (v) { return !v; }); run.qfog = null; run.revealT = 0; }
     var res = line.res;
     LOGIC.placeOurs(bt, mySide(), res);
     if (run.mil) LOGIC.markMilitia(bt, run.mil);
@@ -1046,7 +1059,7 @@
         line.slide[s] *= Math.max(0, 1 - dt * 12); line.slideY[s] *= Math.max(0, 1 - dt * 12);
         if (line.splitFlash[s] > 0) line.splitFlash[s] -= dt;
       }
-      if (line.idle >= lineIdleMax()) startFight();
+      if (line.idle >= lineIdleMax() && !run.quick) startFight();
     } else if (screen === 'battle') {
       battle.t += dt;
       // the first flank win of the run: about 1 s at half speed while the survivors run to the centre
@@ -1088,11 +1101,12 @@
           battle.report = LOGIC.battleReport(bt, stragglerShare());   // before any straggler stands up again
           musicTo(bt.winner === 0 ? 'won' : 'lost');
           if (bt.winner === 0) startRegroup();
+          if (run.quick) quickRecord();
         }
         battle.endT += dt;
         stepRegroup();
         // the report stays until the player taps (it marches on by itself after REPORT_WAIT s)
-        if (battle.endT >= REPORT_WAIT) finishBattle();
+        if (battle.endT >= REPORT_WAIT && !run.quick) finishBattle();
       }
     }
   }
@@ -1769,12 +1783,15 @@
     var hb = hitAt(toLogical(e.clientX, e.clientY));
     var same = hb && actionKey(hb.action) === d.startHit;
     if (same && hb.action.kind === 'mute') { setMuted(!muted); return; }
+    if (screen === 'battle' && run && run.quick) { if (same && bt && bt.over && battle && battle.endT >= RESULT_END) quickAction(hb.action); return; }
     if (screen === 'battle') { if (bt && bt.over && battle && battle.endT >= RESULT_END) finishBattle(); return; }
+    if (screen === 'quick' || screen === 'qhist' || screen === 'qskirm') { if (same) quickAction(hb.action); else if (screen === 'qhist' && qp.sel && !hb) { qp.sel = null; newPhase(); } return; }
     if (screen === 'title') {
       if (same && hb.action.kind === 'dev') openDev();
       else if (same && hb.action.kind === 'map') openMap();
       else if (same && hb.action.kind === 'wburg') newRun('williamsburg');
-      else if (!mapOpen() && !(hb && hb.action.kind === 'dev')) newRun('williamsburg');
+      else if (same && hb.action.kind === 'qopen') openQuick('title');
+      else if (!mapOpen() && !(hb && (hb.action.kind === 'dev' || hb.action.kind === 'qopen'))) newRun('williamsburg');
     }
     else if (screen === 'defeat') { if (tutorial() && !run.dev) newRun(); else openMap(); }
     else if (screen === 'map') {
@@ -1791,6 +1808,7 @@
       else if (hb.action.kind === 'split') splitAt(hb.action.index);
       else if (hb.action.kind === 'join') joinAt(hb.action.index);
       else if (hb.action.kind === 'helper') startHelper();
+      else if (/^q/.test(hb.action.kind)) quickAction(hb.action);
     }
     else if (screen === 'victory') {
       if (same && hb.action.kind === 'crier') doAction(hb.action);
@@ -1859,7 +1877,7 @@
     }
     if (screen === 'battle') {
       if (e.key === '1' || e.key === '2' || e.key === '3') sendReserve(+e.key - 1);
-      else if ((e.key === 'Enter' || e.key === ' ') && bt.over && battle && battle.endT >= RESULT_END) finishBattle();
+      else if ((e.key === 'Enter' || e.key === ' ') && bt.over && battle && battle.endT >= RESULT_END) { if (run.quick) quickAction({ kind: 'qagain' }); else finishBattle(); }
       return;
     }
     if (screenTime < TAP_DELAY) return;
@@ -2670,7 +2688,7 @@
       for (var i = 0; i < n; i++) { UM.px[i] = bt.units[i].x; UM.py[i] = bt.units[i].y; UM.cd[i] = bt.units[i].cd || 0; }
     }
   }
-  function fogHidden(u) { return u.side === 1 && screen === 'run' && run && !run.fog[u.col]; }
+  function fogHidden(u) { return u.side === 1 && run && ((screen === 'run' && !run.fog[u.col]) || (screen === 'line' && run.qfog && u.col < 3 && !run.qfog[u.col])); }
   // every soldier of the battle state, back rows first; sides: undefined = both, 0 or 1
   // Draw-only touches: a cannon kicks back when it fires, a rider lunges a step when he strikes, and a rank of
   // muskets shows its muzzle blasts together. A waiting reserve too deep for its box is drawn squeezed.
@@ -3197,7 +3215,8 @@
     ctx.fillStyle = COLORS.ink;
     // Williamsburg: "Street 3 of 6"; a campaign's places by name: "Breed's Hill · 3 of 6"
     var hudTxt = stageWord() + ' ' + (run.stageIndex + 1) + ' of ' + DATA.stages.length, hudW = W - 44 - x - 2;
-    if (!tutorial()) {
+    if (run.quick) hudTxt = DATA.stages[0].name;
+    else if (!tutorial()) {
       var nmT = DATA.stages[run.stageIndex].name + ' \u00b7 ' + (run.stageIndex + 1) + ' of ' + DATA.stages.length;
       ctx.font = font(floorText(13), 'sc');
       if (ctx.measureText(nmT).width <= hudW) hudTxt = nmT;   // the place's name when it fits, else "Place 5 of 6"
@@ -3207,7 +3226,7 @@
     doubleRule(0, W, HUD_H - 6);
     if (run.eres && (screen === 'line' || screen === 'battle')) drawEnemyReserveRow();
     if (live) drawEnemyCols(run.cols, 52, screen === 'battle' ? LOGIC.battleColParts(bt, 1) : null, false,
-                  screen === 'run' ? run.fog : null, screen === 'line' ? revealFlash(run.revealT, run.revealed) : null,
+                  screen === 'run' ? run.fog : screen === 'line' && run.qfog ? run.qfog : null, screen === 'line' ? revealFlash(run.revealT, run.revealed) : null,
                   screen === 'line' ? run.revealT : -1, screen === 'line' ? run.revealed : null);
     if (devActive()) drawDevTag();
   }
@@ -3266,6 +3285,7 @@
   // me = { f: type|null, r: type|null } (our front and rear pieces in the lane).
   function laneMarks(l, me) {
     var col = run.cols[l];
+    if (run.qfog && !run.qfog[l] && col) return { main: null, next: null };   // a hidden column: no seal until FIGHT
     if (!col) return { main: me.f ? 'none' : null, next: null };
     if (!me.f) return { main: 'open', next: null };
     var tf = col.parts[0].type, tr = col.parts[1] ? col.parts[1].type : null;
@@ -3486,7 +3506,8 @@
     button(bx, by, bw, bh, 'FIGHT!', 30, { kind: 'fight' }, { fill: COLORS.enemy });
     drawRunUpgrades(6, by + 6);
     drawEnemyUpgrades(W - 6, by + 6);
-    var left = Math.max(0, 1 - line.idle / lineIdleMax());
+    var left = run.quick ? 0 : Math.max(0, 1 - line.idle / lineIdleMax());
+    if (run.quick && run.quick.mode === 'battle') drawQuickStripToggle(by, bh);
     ctx.fillStyle = 'rgba(241,230,207,0.8)';
     ctx.fillRect(bx + 24, by + bh - 12, (bw - 48) * left, 3);
     if (line.hint && line.form >= 1) drawHand();
@@ -3719,6 +3740,7 @@
   function drawResultSheet() {
     var won = bt.winner === 0, R = battle.report;
     if (!R) return;
+    if (run.quick) { drawQuickResult(); return; }
     var a = Math.min(1, (battle.endT - RESULT_AT) / 0.2);
     var nRows = repRowCount(R);
     var rl = reasonLines(battle.reason, W - 60, 17);
@@ -3770,7 +3792,7 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     var fogN = !run.fog[0] || !run.fog[1] || !run.fog[2] ? ' · ' + enemyTotal(run.stageIndex) + ' men' : '';
-    fitText((tutorial() ? 'Street ' : '') + (run.stageIndex + 1) + ' of ' + DATA.stages.length + ': ' + DATA.stages[run.stageIndex].name + fogN,
+    fitText(run.quick ? 'Skirmish: ' + DATA.stages[0].name + fogN : (tutorial() ? 'Street ' : '') + (run.stageIndex + 1) + ' of ' + DATA.stages.length + ': ' + DATA.stages[run.stageIndex].name + fogN,
       MID, by + bh / 2 + 2, ROAD_R - ROAD_L - 16, 19, false, 12);
     ctx.globalAlpha = 1;
   }
@@ -4653,6 +4675,7 @@
     else if (a.kind === 'back') { mapSel = null; mapInfo = null; newPhase(); }
     else if (a.kind === 'dev') openDev();
     else if (a.kind === 'title') setScreen('title');
+    else if (a.kind === 'qopen') openQuick('map');
   }
 
   // the small "Dev" corner control (title and map): ink outline, 44 px target
@@ -4819,7 +4842,8 @@
     var M = mapLayout(), i;
     ART.paper(ctx, 0, 0, W, { h: H, dpr: devScale(), seed: 12 });
     ctx.fillStyle = COLORS.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    fitText('The Campaign Map', 14, M.hdr / 2, W - 120, 24, 'sc', cssToLogical(MIN_TITLE));
+    fitText('The Campaign Map', 14, M.hdr / 2, W - 166, 24, 'sc', cssToLogical(MIN_TITLE));
+    button(W - 146, 6, 96, 34, 'Quick Play', 14, { kind: 'qopen' }, { fill: COLORS.good });
     doubleRule(8, W - 8, M.hdr - 5);
     var view = scrollBegin('map', M.top, H - M.upH, M.content, COLORS.bg);
     mapBase(0, M.top, W, M.content);
@@ -4947,6 +4971,427 @@
     else button(px + 40, py + h - 60, bw, 48, 'Back', 16, { kind: 'back' }, { fill: COLORS.muted });
     scrollEnd(view);
   }
+  // ---------- QUICK PLAY (2026-12-10, BRIEF-quick-play.md): Quick Battle, Skirmish, Historic Battles ----------
+  // Each mode is a one-place "campaign" (LOGIC.applyQuick) played by the same line-up, battle and report as always. Nothing
+  // here writes campaign wins or upgrades: only progress.quick (tallies, best medal per historic battle, captions seen).
+  var HIST_TEXT = (typeof FP_HISTORIC !== 'undefined' && FP_HISTORIC) ? FP_HISTORIC : null;
+  var qp = { from: 'title', sel: null, note: false, sk: null,
+             qb: { size: null, diff: 'even', fog: false, ups: false, strip: false, n: 0 } };
+  var QB_SIZES = ['small', 'medium', 'large'], QB_DIFFS = ['even', 'outnumbered', 'favoured'];
+  var QB_SIZE_W = { small: 'Small', medium: 'Medium', large: 'Large' }, QB_DIFF_W = { even: 'Even', outnumbered: 'Outnumbered', favoured: 'Favoured' };
+  var MEDAL_W = ['', 'Bronze', 'Silver', 'Gold'], MEDAL_C = ['', '#A0672D', '#8E9499', '#C9A227'];
+  function histData(id) { var L = DATA.historic || []; for (var i = 0; i < L.length; i++) if (L[i].id === id) return L[i]; return null; }
+  function histText(id) {
+    var h = HIST_TEXT && HIST_TEXT[id], d = histData(id) || {};
+    return { title: (h && h.title) || d.title || id, year: String((h && h.year) || d.year || ''), place: (h && h.place) || '',
+             briefing: (h && h.briefing) || 'Form your line and hold the field.',
+             afterword: (h && h.afterword) || 'The Town Crier has not yet written what really happened here.',
+             sources: (h && h.sources) || [] };
+  }
+  function baseStages() { return (DATA._base && DATA._base.stages) || DATA.stages; }
+  function baseStreets() { return (DATA._base && DATA._base.streets) || DATA.music.streets; }
+  function tunesOf(id) { var c = campOf(id); return c && c.tunes ? c.tunes : baseStreets(); }
+  function rndOf(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function enemyArmy(cols, res) {
+    var a = { inf: 0, cav: 0, art: 0 };
+    (cols || []).forEach(function (c) { LOGIC.colParts(c).forEach(function (p) { if (p) a[p.type] += p.n; }); });
+    if (res) a[res.type] += res.n;
+    return a;
+  }
+  function leaveRun() {
+    LOGIC.applyCampaign(DATA, 'williamsburg', {});
+    run = null; battle = null; line = null; draft = null; crier = null; qp.note = false;
+  }
+  function openQuick(from) {
+    leaveRun();
+    if (from) qp.from = from;
+    resetView('quick'); setScreen('quick'); sfx('rustle'); musicTo('title');
+  }
+  // the first Quick Play line-up of a fresh save shows the seal, reserve and two-rank captions once
+  function quickTeach() {
+    var fresh = !progress.quick.taught && !isWon('williamsburg');
+    if (fresh) { progress.quick.taught = true; saveProgress(); return true; }
+    taught.steer = taught.uneven = taught.reserve = taught.eres = taught.reserveSwipe = taught.gatesRow = taught.fog = true;
+    taught.deep = taught.rearDone = taught.splitDone = true; hintSeen = true;
+    return false;
+  }
+  function quickStart(spec, army, q) {
+    LOGIC.applyQuick(DATA, spec);
+    q.teach = quickTeach();
+    taught.picks = Math.max(2, taught.picks || 0);
+    run = blankRun(false);
+    run.camp = 'quick'; run.quick = q; run.flankStreets = q.teach ? 0 : 1;
+    run.army = LOGIC.addUnits(army, 'inf', 0); run.gathered = LOGIC.armyTotal(run.army);
+    if (spec.deck) run.deck = spec.deck.slice();
+    run.fog = makeFog(0); run.eresHidden = stageFog(0) && !!enemyRes(0);
+    crier = null; draft = null; qp.note = false;
+    startStage(0);
+    if (!q.march) { enemyLine.y = FIELD_E; startLine(); }
+  }
+  // Quick Battle: a random backdrop, a random fair pair (LOGIC.quickBattle), straight to the line-up
+  function startQuickBattle() {
+    var o = qp.qb, size = o.size || (o.n === 0 ? 'medium' : rndOf(QB_SIZES));
+    var roll = LOGIC.quickBattle(Math.random, { size: size, diff: o.diff });
+    var th = rndOf(ART && ART.THEMES ? Object.keys(ART.THEMES) : ['williamsburg']);
+    var stage = { id: 'quick-battle', name: 'Quick Battle', gatePairs: 0, reserve: true, deep: true,
+                  enemy: roll.enemy.cols, enemyReserve: roll.enemy.reserve || undefined };
+    o.n++;
+    quickStart({ id: 'quick-battle', name: 'Quick Battle', theme: th, tune: rndOf(tunesOf(th)), stage: stage,
+                 upgrades: o.ups ? progress.upgrades : [], startArmy: roll.army },
+               roll.army, { mode: 'battle', march: false, size: size, diff: o.diff, theme: th });
+    if (o.fog) {
+      // fog: one column is shown, the others (and their seals) only when the battle starts
+      var have = [0, 1, 2].filter(function (l) { return !!run.cols[l]; }), shown = rndOf(have);
+      run.qfog = [0, 1, 2].map(function (l) { return l === shown || !run.cols[l]; });
+    }
+  }
+  // Historic Battles: fixed armies (DATA.historic), straight to the line-up
+  function startHistoric(id) {
+    var h = histData(id), tx = histText(id);
+    if (!h) return;
+    var stage = { id: 'hist-' + id, name: tx.title, gatePairs: 0, reserve: true, deep: true, enemy: h.enemy, enemyReserve: h.enemyReserve || undefined };
+    quickStart({ id: 'hist-' + id, name: tx.title, theme: h.theme, tune: h.tune, stage: stage, enemyUpgrades: h.enemyUpgrades || [], startArmy: h.army },
+               h.army, { mode: 'historic', march: false, id: id });
+  }
+  // Skirmish: one place of any campaign, with the army and gates a player typically brings there (DATA.skirmish)
+  var SK_KINDS = ['trade', 'risk', 'mult', 'rally', 'muster', 'militia'];
+  function skirmInit() {
+    if (qp.sk) return;
+    var C = campaigns(), ks = SK_KINDS.slice().sort(function () { return Math.random() - 0.5; });
+    qp.sk = { camp: rndOf(C).id, place: Math.floor(Math.random() * 6), kinds: {}, ups: false };
+    qp.sk.kinds[ks[0]] = qp.sk.kinds[ks[1]] = true;
+  }
+  function skirmKinds() { return SK_KINDS.filter(function (k) { return qp.sk.kinds[k]; }); }
+  function skirmPlace(cid, idx) {
+    var c = campOf(cid), st = (c.stages || baseStages())[idx], S = DATA.skirmish && DATA.skirmish[cid] && DATA.skirmish[cid][idx];
+    var army = S ? S.army : LOGIC.addUnits(LOGIC.addUnits(LOGIC.addUnits(c.startArmy || { inf: 6 }, 'inf', 9 * idx), 'cav', 4 * idx), 'art', 2 * idx);
+    return { c: c, st: st, army: army, deck: S ? S.deck : (c.starterDeck || DATA._base ? (c.starterDeck || DATA._base.starterDeck) : DATA.starterDeck) };
+  }
+  // the gates: the place's typical deck, its kind gates only where that kind is on, plus the draft gates of every kind on
+  function skirmDeck(deck, kinds) {
+    var out = deck.filter(function (id) { var cd = cardById[id]; return cd && (!cd.kind || kinds.indexOf(cd.kind) >= 0); });
+    kinds.forEach(function (k) {
+      if (out.some(function (id) { return cardById[id].kind === k; })) return;
+      DATA.cards.forEach(function (cd) { if (cd.set === k) out.push(cd.id); });
+    });
+    return out.length ? out : deck.slice();
+  }
+  function startSkirmish() {
+    var sk = qp.sk, P = skirmPlace(sk.camp, sk.place), c = P.c, st = {}, k;
+    for (k in P.st) if (Object.prototype.hasOwnProperty.call(P.st, k)) st[k] = P.st[k];
+    st.deep = LOGIC.stageDeep(P.st, sk.place);
+    var tunes = c.tunes || baseStreets();
+    quickStart({ id: 'skirmish', name: st.name, theme: c.theme || c.id, tune: tunes[sk.place], pace: c.pace,
+                 minIntensity: c.minIntensity ? c.minIntensity[sk.place] : 0, stage: st, kinds: skirmKinds(),
+                 upgrades: sk.ups ? progress.upgrades : [], enemyUpgrades: c.enemyUpgrades || [], startArmy: P.army,
+                 deck: skirmDeck(P.deck, skirmKinds()) },
+               P.army, { mode: 'skirmish', march: true, camp: c.id, place: sk.place });
+  }
+  function openHist() { leaveRun(); qp.sel = null; resetView('qhist'); setScreen('qhist'); sfx('rustle'); musicTo('title'); }
+  function openSkirm() { leaveRun(); skirmInit(); resetView('qskirm'); setScreen('qskirm'); sfx('rustle'); musicTo('title'); }
+  // the battle is over: tallies and the best medal (saved; nothing else)
+  function quickRecord() {
+    var q = run.quick, won = bt.winner === 0, R = battle.report, Q = progress.quick;
+    if (q.recorded) return;
+    q.recorded = true;
+    if (q.mode === 'battle') { Q.qb[1]++; if (won) Q.qb[0]++; }
+    else if (q.mode === 'skirmish') { Q.sk[1]++; if (won) Q.sk[0]++; }
+    else {
+      var h = histData(q.id);
+      q.medal = LOGIC.medalFor(won, R.now, h.medals);
+      q.prev = Q.best[q.id] || 0;
+      if (q.medal > q.prev) Q.best[q.id] = q.medal;
+    }
+    saveProgress();
+  }
+  function quickAction(a) {
+    var k = a.kind, o = qp.qb, q = run && run.quick;
+    if (k === 'qbattle') { o.strip = false; startQuickBattle(); }
+    else if (k === 'qskirm') openSkirm();
+    else if (k === 'qhist') openHist();
+    else if (k === 'qhome') { leaveRun(); if (qp.from === 'map' && mapOpen()) openMap(); else { setScreen('title'); musicTo('title'); } }
+    else if (k === 'qmenu') openQuick();
+    else if (k === 'qagain') { if (!q) return; if (q.mode === 'battle') startQuickBattle(); else if (q.mode === 'skirmish') startSkirmish(); else startHistoric(q.id); }
+    else if (k === 'qchange') { if (!q) return; if (q.mode === 'battle') { o.strip = true; startQuickBattle(); } else if (q.mode === 'skirmish') openSkirm(); else openHist(); }
+    else if (k === 'qnote') { qp.note = true; resetView('qnote'); newPhase(); sfx('rustle'); }
+    else if (k === 'qnoteClose') { qp.note = false; newPhase(); }
+    // the Quick Battle set-up strip (changing anything rolls a new battle)
+    else if (k === 'qsetup') { o.strip = !o.strip; if (line) line.idle = 0; sfx('tick'); }
+    else if (k === 'qroll') startQuickBattle();
+    else if (k === 'qsize') { o.size = QB_SIZES[(QB_SIZES.indexOf(q ? q.size : 'medium') + 1) % 3]; startQuickBattle(); }
+    else if (k === 'qdiff') { o.diff = QB_DIFFS[(QB_DIFFS.indexOf(o.diff) + 1) % 3]; startQuickBattle(); }
+    else if (k === 'qfog') { o.fog = !o.fog; startQuickBattle(); }
+    else if (k === 'qups') { o.ups = !o.ups; startQuickBattle(); }
+    // Historic Battles list
+    else if (k === 'qhsel') { qp.sel = a.id; resetView('qhcard'); newPhase(); sfx('rustle'); }
+    else if (k === 'qhback') { qp.sel = null; newPhase(); }
+    else if (k === 'qhgo') { if (qp.sel) startHistoric(qp.sel); }
+    // Skirmish set-up
+    else if (k === 'qscamp') { qp.sk.camp = campaigns()[a.index].id; sfx('tick'); }
+    else if (k === 'qsplace') { qp.sk.place = a.index; sfx('tick'); }
+    else if (k === 'qskind') { qp.sk.kinds[SK_KINDS[a.index]] = !qp.sk.kinds[SK_KINDS[a.index]]; sfx('tick'); }
+    else if (k === 'qsups') { qp.sk.ups = !qp.sk.ups; sfx('tick'); }
+    else if (k === 'qsrand') { qp.sk = null; skirmInit(); sfx('tick'); }
+    else if (k === 'qsgo') startSkirmish();
+  }
+
+  // ---- drawing ----
+  function qpHeader(title, backAction) {
+    ctx.fillStyle = COLORS.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    fitText(title, 14, 25, W - 100, 26, 'sc', cssToLogical(MIN_TITLE));
+    button(W - 84, 5, 76, 40, 'Back', 14, backAction, { fill: COLORS.muted });
+    doubleRule(8, W - 8, 48);
+  }
+  function drawMedal(m, cx, cy, r) {
+    if (!m) return;
+    ctx.save();
+    ctx.fillStyle = m === 3 ? COLORS.enemy : m === 2 ? '#2F4A6B' : COLORS.good;
+    ctx.beginPath(); ctx.moveTo(cx - r * 0.7, cy - r * 1.9); ctx.lineTo(cx - r * 0.15, cy - r * 0.6); ctx.lineTo(cx + r * 0.15, cy - r * 0.6); ctx.lineTo(cx + r * 0.7, cy - r * 1.9); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = MEDAL_C[m]; ctx.fill();
+    ctx.lineWidth = Math.max(1.2, r * 0.12); ctx.strokeStyle = COLORS.ink; ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2); ctx.lineWidth = Math.max(0.6, r * 0.05); ctx.stroke();
+    ctx.fillStyle = COLORS.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = font(Math.max(9, r * 0.95), 'sc');
+    ctx.fillText(MEDAL_W[m].charAt(0), cx, cy + 1);
+    ctx.restore();
+  }
+  // the Quick Play sheet: three large choices (measured; scrolls when it cannot fit)
+  function drawQuickSheet() {
+    ART.paper(ctx, 0, 0, W, { h: H, dpr: devScale(), seed: 31 });
+    var Q = progress.quick, best = 0, k;
+    for (k in Q.best) best++;
+    var items = [
+      { k: 'qbattle', t: 'Quick Battle', l: 'A random battle. Form your line and fight. About a minute.', s: Q.qb[1] ? 'Won ' + Q.qb[0] + ' of ' + Q.qb[1] : '', v: 'battle' },
+      { k: 'qskirm', t: 'Skirmish', l: 'One place: march, form your line, fight. About two minutes.', s: Q.sk[1] ? 'Won ' + Q.sk[0] + ' of ' + Q.sk[1] : '', v: 'boston' },
+      { k: 'qhist', t: 'Historic Battles', l: 'Six famous fights with fixed armies. Can you match the record?', s: best ? 'Medals: ' + best + ' of 6' : '', v: 'yorktown' }];
+    var bodyF = floorText(16), cw = W - 24, tw = cw - 96, i, hs = [];
+    for (i = 0; i < 3; i++) { var ln = wrapText(items[i].l, tw, bodyF, 'it'); items[i].ln = ln; hs.push(Math.max(96, 20 + 26 + ln.length * Math.round(bodyF * 1.25) + (items[i].s ? 22 : 0) + 10)); }
+    var gap = H < 600 ? 8 : 14, contentH = 56 + hs[0] + hs[1] + hs[2] + gap * 3 + 30;
+    var view = scrollBegin('quick', 0, H, contentH, COLORS.bg);
+    qpHeader('Quick Play', { kind: 'qhome' });
+    var y = 58 + (contentH < H ? Math.min(30, (H - contentH) / 3) : 0);
+    for (i = 0; i < 3; i++) {
+      var it = items[i], h = hs[i];
+      paperBox(12, y, cw, h, { lw: 2, double: true });
+      if (it.v === 'battle') { drawBadge('inf', 40, y + h / 2 - 16, 24); drawBadge('cav', 28, y + h / 2 + 12, 24); drawBadge('art', 52, y + h / 2 + 12, 24); }
+      else if (ART && ART.vignette) ART.vignette(ctx, it.v, 14 + 6, y + h / 2 - 30, 60, 60, { ring: true });
+      ctx.fillStyle = COLORS.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      fitText(it.t, 88, y + 26, tw, 24, 'sc', 15);
+      ctx.textBaseline = 'top'; ctx.fillStyle = COLORS.ink;
+      for (var j = 0; j < it.ln.length; j++) { ctx.font = font(bodyF, 'it'); ctx.fillText(it.ln[j], 88, y + 42 + j * Math.round(bodyF * 1.25)); }
+      if (it.s) { ctx.fillStyle = COLORS.good; ctx.textBaseline = 'middle'; fitText(it.s, 88, y + h - 18, tw, floorText(14), 'num', floorText(11)); }
+      ctx.fillStyle = COLORS.enemy; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.font = font(28, 'sc'); ctx.fillText('›', 12 + cw - 12, y + 26);
+      hitboxes.push({ x: 12, y: y, w: cw, h: h, action: { kind: it.k } });
+      y += h + gap;
+    }
+    scrollEnd(view);
+  }
+  // Historic Battles: six cards, then a card's sheet (briefing, both armies, medals, Fight)
+  function drawHistList() {
+    ART.paper(ctx, 0, 0, W, { h: H, dpr: devScale(), seed: 32 });
+    var L = DATA.historic || [], rowH = 74, noteF = floorText(14), nl = wrapText('Stylised battles on real ground: the Crier tells what really happened.', W - 32, noteF, 'it');
+    var contentH = 56 + nl.length * Math.round(noteF * 1.25) + 10 + L.length * (rowH + 6) + 16;
+    var view = scrollBegin('qhist', 0, H, contentH, COLORS.bg);
+    qpHeader('Historic Battles', { kind: 'qmenu' });
+    var y = 56;
+    ctx.fillStyle = COLORS.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (var n = 0; n < nl.length; n++) { ctx.font = font(noteF, 'it'); ctx.fillText(nl[n], MID, y + n * Math.round(noteF * 1.25)); }
+    y += nl.length * Math.round(noteF * 1.25) + 10;
+    for (var i = 0; i < L.length; i++) {
+      var h = L[i], tx = histText(h.id), m = progress.quick.best[h.id] || 0;
+      paperBox(12, y, W - 24, rowH, { lw: 1.5 });
+      if (ART && ART.vignette) ART.vignette(ctx, h.theme, 20, y + 9, 56, 56, { ring: true });
+      ctx.fillStyle = COLORS.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      fitText(tx.title, 86, y + 26, W - 24 - 86 - 50, 20, 'sc', floorText(13));
+      ctx.fillStyle = COLORS.muted; fitText(tx.year + (tx.place ? ' · ' + tx.place : ''), 86, y + 50, W - 24 - 86 - 50, floorText(14), 'num', floorText(11));
+      if (m) drawMedal(m, W - 40, y + rowH / 2 + 8, 14);
+      else { ctx.fillStyle = COLORS.muted; ctx.textAlign = 'center'; ctx.font = font(floorText(12), 'it'); ctx.fillText('no medal', W - 42, y + rowH / 2); }
+      hitboxes.push({ x: 12, y: y, w: W - 24, h: rowH, action: { kind: 'qhsel', id: h.id } });
+      y += rowH + 6;
+    }
+    scrollEnd(view);
+    if (qp.sel) drawHistCard(qp.sel);
+  }
+  function drawHistCard(id) {
+    var h = histData(id), tx = histText(id), pw = W - 20, px = 10, tw = pw - 36;
+    var titleF = Math.max(cssToLogical(MIN_TITLE), 24), bodyF = floorText(16), smallF = floorText(14);
+    var bl = wrapText(tx.briefing, tw, bodyF, 'it'), E = enemyArmy(h.enemy, h.enemyReserve), best = progress.quick.best[id] || 0;
+    var ht = 14 + 60 + 10 + titleF + 6 + smallF + 10 + bl.length * Math.round(bodyF * 1.3) + 10 + 2 * (smallF + 30) + 10 + smallF + 8 + (best ? smallF + 8 : 0) + 64;
+    dim();
+    var py = Math.max(6, H - ht - 8);
+    var view = scrollBegin('qhcard', 0, H, py + ht + 8, COLORS.paper);
+    sheet(px, py, pw, ht);
+    if (ART && ART.vignette) ART.vignette(ctx, h.theme, MID - 30, py + 14, 60, 60, { ring: true });
+    var y = py + 84 + titleF / 2;
+    ctx.fillStyle = COLORS.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    fitText(tx.title, MID, y, tw, titleF, 'sc', cssToLogical(MIN_TITLE));
+    y += titleF / 2 + 6 + smallF / 2;
+    ctx.fillStyle = COLORS.muted; fitText(tx.year + (tx.place ? ' · ' + tx.place : ''), MID, y, tw, smallF, 'num', floorText(11));
+    y += smallF / 2 + 10;
+    ctx.fillStyle = COLORS.ink; ctx.textBaseline = 'top';
+    drawLines(bl, MID, y, bodyF, 'it', Math.round(bodyF * 1.3));
+    y += bl.length * Math.round(bodyF * 1.3) + 10;
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = COLORS.good; ctx.font = font(smallF, 'sc'); ctx.fillText('Your army', MID, y + smallF / 2); y += smallF + 4;
+    armyRow(h.army, MID, y + 12, 16, null); y += 26; ctx.textAlign = 'center';
+    ctx.fillStyle = COLORS.enemy; ctx.font = font(smallF, 'sc'); ctx.fillText('Theirs' + (h.enemyReserve ? ' (with a reserve)' : ''), MID, y + smallF / 2); y += smallF + 4;
+    armyRow(E, MID, y + 12, 16, null); y += 36; ctx.textAlign = 'center';
+    ctx.fillStyle = COLORS.ink; fitText('Left standing: Silver ' + h.medals.silver + ' · Gold ' + h.medals.gold + ' (a win: Bronze)', MID, y + smallF / 2, tw, smallF, 'it', floorText(11));
+    y += smallF + 8;
+    if (best) { ctx.fillStyle = COLORS.good; fitText('Your best: ' + MEDAL_W[best], MID, y + smallF / 2, tw, smallF, 'sc', floorText(11)); }
+    var bw = (pw - 56) / 2;
+    button(px + 20, py + ht - 60, bw, 48, 'Back', 16, { kind: 'qhback' }, { fill: COLORS.muted });
+    button(px + 36 + bw, py + ht - 60, bw, 48, 'Form the line', 16, { kind: 'qhgo' }, { fill: COLORS.enemy });
+    scrollEnd(view);
+  }
+  // Skirmish set-up: campaign (a row of vignettes), place (six numbered seals with names), gate types, upgrades, March
+  function drawSkirmSetup() {
+    ART.paper(ctx, 0, 0, W, { h: H, dpr: devScale(), seed: 33 });
+    var sk = qp.sk, C = campaigns(), c = campOf(sk.camp), P = skirmPlace(sk.camp, sk.place), stages = c.stages || baseStages();
+    var head = floorText(14), vs = Math.min(40, (W - 20) / C.length - 4), bh = 44, gap = 6, ownUps = progress.upgrades.length > 0;
+    var contentH = 56 + head + 8 + vs + 8 + head + 6 + head + 8 + 3 * (bh + gap) + head + 8 + 2 * (bh + gap) + (ownUps ? bh + gap : 0) + 10 + 2 * (head + 30) + 64;
+    var view = scrollBegin('qskirm', 0, H, contentH, COLORS.bg);
+    qpHeader('Skirmish', { kind: 'qmenu' });
+    var y = 56, i, x = 10, w = W - 20;
+    function headLine(t, right) { ctx.fillStyle = COLORS.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = font(head, 'sc'); ctx.fillText(t, x + 2, y + head / 2);
+      if (right) { ctx.textAlign = 'right'; ctx.fillStyle = COLORS.muted; fitText(right, x + w - 2, y + head / 2, w * 0.6, head, 'it', floorText(11)); } y += head + 8; }
+    function toggle(bx, by, bw, label, on, action, sub) {
+      paperBox(bx, by, bw, bh, { stroke: on ? COLORS.good : COLORS.ink, lw: on ? 3 : 1.2, fill: on ? '#E4EADB' : COLORS.paper });
+      ctx.fillStyle = on ? COLORS.good : COLORS.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      if (on) drawCheck(bx + 12, by + bh / 2, 11, COLORS.good, 2.5);
+      if (sub) kindIcon(sub, bx + 32, by + bh / 2, 18, COLORS.ink, COLORS.paper);
+      fitText(label, bx + (sub ? 44 : 24), by + bh / 2 + 1, bw - (sub ? 48 : 28), floorText(14), false, floorText(11));
+      hitboxes.push({ x: bx, y: by, w: bw, h: bh, action: action });
+    }
+    headLine('Campaign', c.name);
+    var step = (w) / C.length;
+    for (i = 0; i < C.length; i++) {
+      var cx = x + step * i + step / 2, on = C[i].id === sk.camp;
+      if (ART && ART.vignette) ART.vignette(ctx, C[i].id, cx - vs / 2, y, vs, vs, { ring: true });
+      if (on) { ctx.lineWidth = 3; ctx.strokeStyle = COLORS.ochre; ctx.beginPath(); ctx.arc(cx, y + vs / 2, vs / 2 + 3, 0, Math.PI * 2); ctx.stroke(); }
+      hitboxes.push({ x: cx - step / 2, y: y - 4, w: step, h: vs + 8, action: { kind: 'qscamp', index: i } });
+    }
+    y += vs + 8;
+    headLine('Place');
+    var pw2 = (w - gap) / 2;
+    for (i = 0; i < 6; i++) {
+      var bx = x + (i % 2) * (pw2 + gap), by = y + Math.floor(i / 2) * (bh + gap), sel = i === sk.place;
+      paperBox(bx, by, pw2, bh, { stroke: sel ? COLORS.ochre : COLORS.ink, lw: sel ? 3 : 1.2, fill: sel ? '#F3E2B8' : COLORS.paper });
+      ctx.fillStyle = sel ? COLORS.enemy : COLORS.ink; ctx.beginPath(); ctx.arc(bx + 18, by + bh / 2, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = COLORS.bg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = font(15, 'num'); ctx.fillText(String(i + 1), bx + 18, by + bh / 2 + 1);
+      ctx.fillStyle = COLORS.ink; ctx.textAlign = 'left';
+      fitText(stages[i] ? stages[i].name : '', bx + 36, by + bh / 2 + 1, pw2 - 42, floorText(14), false, floorText(10));
+      hitboxes.push({ x: bx, y: by, w: pw2, h: bh, action: { kind: 'qsplace', index: i } });
+    }
+    y += 3 * (bh + gap);
+    headLine('Gates', 'plain gates always');
+    var kw = (w - 2 * gap) / 3;
+    for (i = 0; i < SK_KINDS.length; i++) toggle(x + (i % 3) * (kw + gap), y + Math.floor(i / 3) * (bh + gap), kw, DATA.gateKinds[SK_KINDS[i]].name, !!sk.kinds[SK_KINDS[i]], { kind: 'qskind', index: i }, SK_KINDS[i]);
+    y += 2 * (bh + gap);
+    if (ownUps) { toggle(x, y, w, 'Use my upgrades (' + progress.upgrades.length + ')', sk.ups, { kind: 'qsups' }); y += bh + gap; }
+    y += 6;
+    ctx.fillStyle = COLORS.good; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = font(head, 'sc');
+    ctx.fillText('You arrive with', MID, y + head / 2); y += head + 4;
+    armyRow(P.army, MID, y + 12, 16, null); y += 26; ctx.textAlign = 'center';
+    var E = enemyArmy(P.st.enemy, P.st.enemyReserve);
+    ctx.fillStyle = COLORS.enemy; ctx.font = font(head, 'sc'); fitText('Their line' + (P.st.fog ? ' (fog on the march)' : ''), MID, y + head / 2, w, head, 'sc', floorText(11)); y += head + 4;
+    armyRow(E, MID, y + 12, 16, null); y += 34;
+    var bw = (w - 2 * gap) / 3;
+    button(x, y, bw, 48, 'Random', 14, { kind: 'qsrand' }, { fill: COLORS.muted });
+    button(x + bw + gap, y, 2 * bw + gap, 48, 'March', 18, { kind: 'qsgo' }, { fill: COLORS.enemy });
+    scrollEnd(view);
+  }
+  // the Quick Battle set-up strip: collapsed, two small controls beside FIGHT; open, one row of controls over the header
+  function drawQuickStripToggle(by, bh) {
+    var o = qp.qb, q = run.quick;
+    button(4, by + 4, 60, bh - 8, o.strip ? 'Close' : 'Set-up', 12, { kind: 'qsetup' }, { fill: COLORS.muted });
+    button(W - 64, by + 4, 60, bh - 8, 'New', 13, { kind: 'qroll' }, { fill: COLORS.good });
+    if (!o.strip) return;
+    var hy = HUD_H + 1 + topExtra, items = [
+      { t: QB_SIZE_W[q.size], k: 'qsize' }, { t: QB_DIFF_W[o.diff], k: 'qdiff' }, { t: o.fog ? 'Fog on' : 'Fog off', k: 'qfog' }];
+    if (progress.upgrades.length) items.push({ t: o.ups ? 'Upgrades on' : 'Upgrades off', k: 'qups' });
+    var g = 4, bw = (W - 8 - g * (items.length - 1)) / items.length;
+    ctx.fillStyle = 'rgba(241,230,207,0.96)'; ctx.fillRect(0, hy - 2, W, 46);
+    for (var i = 0; i < items.length; i++) button(4 + i * (bw + g), hy, bw, 40, items[i].t, 12, { kind: items[i].k }, { fill: COLORS.ink });
+  }
+  // the report for Quick Play: the usual rows, their line and the reason; the tally or the medal; Again / Change / Back
+  function drawQuickResult() {
+    var won = bt.winner === 0, R = battle.report, q = run.quick;
+    if (qp.note && q.mode === 'historic') { drawHistNote(q.id); return; }
+    var a = Math.min(1, (battle.endT - RESULT_AT) / 0.2), nRows = repRowCount(R);
+    var rl = reasonLines(battle.reason, W - 60, 17), hist = q.mode === 'historic', h = hist ? histData(q.id) : null;
+    var extraH = hist ? 52 + 54 : 26;
+    var pw = W - 28, px = 14, ph = 46 + nRows * REP_ROW + 8 + 24 + rl.length * 20 + 6 + extraH + 50 + 14;
+    var py = Math.max(HUD_H + 6 + topExtra, Math.min((FIELD_E + FIELD_P) / 2 - ph / 2, regroupY() - 70 - ph));
+    if (py + ph > H - 4) py = Math.max(4, H - 4 - ph);
+    if (!battle.stamped) { battle.stamped = true; sfx(won ? 'stamp' : 'thud'); }
+    ctx.globalAlpha = a;
+    paperBox(px, py, pw, ph, { lw: 2, double: true });
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = font(30, 'sc'); ctx.fillStyle = won ? COLORS.good : COLORS.bad;
+    ctx.fillText(won ? (hist ? histText(q.id).title + ' won' : q.mode === 'skirmish' ? 'Place won!' : 'Victory!') : 'Overrun!', MID, py + 25);
+    var y = py + 46;
+    drawReportRows(R, px + 14, y, pw - 28, { noBack: true });
+    y += nRows * REP_ROW + 8;
+    ctx.fillStyle = 'rgba(43,33,24,0.3)'; ctx.fillRect(px + 18, y - 4, pw - 36, 1);
+    ctx.textAlign = 'center'; ctx.fillStyle = COLORS.enemy;
+    fitText(theirLineText(R), MID, y + 10, pw - 30, 16, 'num', 11);
+    y += 24;
+    ctx.fillStyle = COLORS.ink;
+    for (var ri = 0; ri < rl.length; ri++) fitText(rl[ri], MID, y + 9 + ri * 20, pw - 30, 17, 'it', 12);
+    y += rl.length * 20 + 6;
+    var Q = progress.quick;
+    if (hist) {
+      var m = q.medal || 0;
+      if (m) drawMedal(m, px + 40, y + 28, 15);
+      ctx.textAlign = 'left'; ctx.fillStyle = m ? COLORS.ink : COLORS.bad;
+      fitText(m ? MEDAL_W[m] + ' medal: ' + R.now + ' left standing' : 'No medal: the field was lost', px + (m ? 64 : 20), y + 16, pw - (m ? 84 : 40), 17, 'sc', 12);
+      ctx.fillStyle = COLORS.muted;
+      var nx = m < 3 ? (m < 2 ? 'Silver from ' + h.medals.silver + ' standing, gold from ' + h.medals.gold : 'Gold from ' + h.medals.gold + ' standing') : 'The best there is';
+      fitText(nx + (m > (q.prev || 0) && q.prev ? ' · new best' : ''), px + (m ? 64 : 20), y + 38, pw - (m ? 84 : 40), floorText(14), 'it', floorText(11));
+      y += 52;
+      button(px + 30, y + 2, pw - 60, 44, 'What really happened', 15, a >= 1 ? { kind: 'qnote' } : null, { fill: styleOf('inf').fill });
+      y += 54;
+    } else {
+      var T = q.mode === 'battle' ? Q.qb : Q.sk;
+      ctx.fillStyle = COLORS.good; ctx.textAlign = 'center';
+      fitText((q.mode === 'battle' ? 'Quick battles: ' : 'Skirmishes: ') + T[0] + ' won of ' + T[1], MID, y + 12, pw - 30, 16, 'num', 11);
+      y += 26;
+    }
+    ctx.globalAlpha = 1;
+    var ready = battle.endT >= RESULT_END, g = 8, bw = (pw - 28 - 2 * g) / 3, by = py + ph - 60;
+    ctx.globalAlpha = a * (ready ? 1 : 0.5);
+    var acts = [['Again', 'qagain', won ? COLORS.good : COLORS.enemy], ['Change', 'qchange', COLORS.ink], ['Back', 'qmenu', COLORS.muted]];
+    for (var bi = 0; bi < 3; bi++) button(px + 14 + bi * (bw + g), by, bw, 46, acts[bi][0], 16, ready ? { kind: acts[bi][1] } : null, { fill: ready ? acts[bi][2] : COLORS.disabled });
+    ctx.globalAlpha = 1;
+    battle.sheet = { y: py, h: ph };
+  }
+  // "what really happened": the history file's afterword in full, its sources listed small (measured, then it scrolls)
+  function drawHistNote(id) {
+    var tx = histText(id), pw = W - 20, px = 10, tw = pw - 40, bodyF = floorText(16), srcF = floorText(12);
+    var al = wrapText(tx.afterword, tw, bodyF, false), src = [];
+    tx.sources.forEach(function (s) { var t = (s.title || '') + (s.url ? ' (' + String(s.url).replace(/^https?:\/\/(www\.)?/, '').split('/')[0] + ')' : ''); src = src.concat(wrapText(t, tw, srcF, 'it')); });
+    var ph = 30 + 30 + 22 + 14 + al.length * Math.round(bodyF * 1.35) + 14 + (src.length ? srcF + 8 + src.length * Math.round(srcF * 1.3) : 0) + 16 + 60;
+    dim();
+    var top0 = HUD_H + topExtra + 2, py = Math.max(top0 + 4, (H - ph) / 2);
+    var view = scrollBegin('qnote', top0, H, py + ph + 8 - top0, COLORS.paper);
+    sheet(px, py, pw, ph);
+    var y = py + 30;
+    ctx.fillStyle = COLORS.enemy; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    fitText('What really happened', MID, y, tw, 24, 'sc', cssToLogical(MIN_TITLE)); y += 30;
+    ctx.fillStyle = COLORS.muted; fitText(tx.title + ', ' + tx.year + (tx.place ? ' · ' + tx.place : ''), MID, y, tw, floorText(15), 'num', floorText(11)); y += 22;
+    doubleRule(px + 18, px + pw - 18, y); y += 14;
+    ctx.fillStyle = COLORS.ink; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    for (var i = 0; i < al.length; i++) { ctx.font = font(bodyF); ctx.fillText(al[i], px + 20, y + i * Math.round(bodyF * 1.35)); }
+    y += al.length * Math.round(bodyF * 1.35) + 14;
+    if (src.length) {
+      ctx.fillStyle = COLORS.muted; ctx.font = font(srcF, 'sc'); ctx.fillText('Sources', px + 20, y); y += srcF + 8;
+      for (i = 0; i < src.length; i++) { ctx.font = font(srcF, 'it'); ctx.fillText(src[i], px + 20, y + i * Math.round(srcF * 1.3)); }
+    }
+    ctx.textBaseline = 'middle';
+    button(px + 40, py + ph - 60, pw - 80, 46, 'Back to the report', 15, { kind: 'qnoteClose' }, { fill: COLORS.muted });
+    scrollEnd(view);
+  }
+
   // ---------- the end of the game: Yorktown won. The whole war on one sheet (the Victory music plays on) ----------
   function openEnding() { resetView('ending'); setScreen('ending'); sfx('stamp'); }
   function drawEnding() {
@@ -5123,12 +5568,17 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     fitText('Face each enemy column with what beats it', W / 2, H * 0.71, W - 24, 19, 'it', 12);
+    // Quick Play is always there (this test build), beside the start: one row under the main button
+    var by = Math.min(H * 0.76, H - 120);
     if (mapOpen()) {
       // after Williamsburg is won: the map, or Williamsburg again
-      var by = Math.min(H * 0.77, H - 118);
       button(W / 2 - 115, by, 230, 54, 'Campaign map', 22, { kind: 'map' }, { fill: COLORS.enemy });
-      button(W / 2 - 95, by + 62, 190, 46, 'Williamsburg', 17, { kind: 'wburg' }, { fill: COLORS.muted });
-    } else button(W / 2 - 115, H * 0.79, 230, 60, 'Tap to start', 24, null, { fill: COLORS.enemy });
+      button(W / 2 - 150, by + 62, 146, 46, 'Quick Play', 17, { kind: 'qopen' }, { fill: COLORS.good });
+      button(W / 2 + 4, by + 62, 130, 46, 'Williamsburg', 16, { kind: 'wburg' }, { fill: COLORS.muted });
+    } else {
+      button(W / 2 - 115, by, 230, 56, 'Tap to start', 24, null, { fill: COLORS.enemy });
+      button(W / 2 - 90, by + 64, 180, 46, 'Quick Play', 18, { kind: 'qopen' }, { fill: COLORS.good });
+    }
     devCorner(true);
   }
 
@@ -5178,6 +5628,9 @@
     if (screen === 'map') { drawMap(); return; }
     if (screen === 'upgrade' && upick) { drawUpgrade(); return; }
     if (screen === 'dev') { drawDev(); return; }
+    if (screen === 'quick') { drawQuickSheet(); return; }
+    if (screen === 'qhist') { drawHistList(); return; }
+    if (screen === 'qskirm') { drawSkirmSetup(); return; }
     if (screen === 'ending') { drawEnding(); return; }
     if (screen === 'draft' && draft) { drawDraft(true); return; }
     if (screen === 'crier' && crier && crier.mode === 'draft' && draft) {
@@ -5346,6 +5799,18 @@
     window.__fpProgress = function (obj) { if (obj !== undefined) { progress = cleanProgress(obj || {}); saveProgress(); } return JSON.parse(JSON.stringify(progress)); };
     window.__fpScreen = function (s) { if (s === 'map') openMap(); else if (s === 'dev') openDev(); else if (s === 'upgrade') openUpgradePick(curCamp); else if (s === 'title') setScreen('title'); else if (s === 'ending') openEnding(); return screen; };
     window.__fpStorage = function () { return storageOK; };
+    // Quick Play: 'sheet' | 'battle' (opts: size, diff, fog, ups, strip) | 'historic' (opts.id) | 'hist' (the list) |
+    // 'skirm' (the set-up) | 'skirmish' (opts: camp, place, kinds { trade: true, ... }, ups)
+    window.__fpQuick = function (mode, opts) {
+      opts = opts || {};
+      if (mode === 'sheet') openQuick('title');
+      else if (mode === 'battle') { for (var k in opts) qp.qb[k] = opts[k]; startQuickBattle(); }
+      else if (mode === 'historic') startHistoric(opts.id || 'trenton');
+      else if (mode === 'hist') openHist();
+      else if (mode === 'skirm') openSkirm();
+      else if (mode === 'skirmish') { skirmInit(); for (var j in opts) qp.sk[j] = opts[j]; startSkirmish(); }
+      return screen;
+    };
     // straight to the line-up (every gate left is taken as the army stands), and FIGHT
     window.__fpLine = function () { if (screen === 'run') { enemyLine.y = FIELD_E; startLine(); } return screen; };
     window.__fpFight = function () { if (screen === 'line') startFight(); return screen; };
@@ -5368,6 +5833,8 @@
     return { rm: reduceMotion, tr: line ? line.tr : -1, poses: POSE, voices: eng ? eng.ends.length : 0, audio: audio ? audio.state : String(audio), muted: muted,
              shake: shake, crierReport: crier ? crier.report : run && run.stageCrier ? run.stageCrier.report : null, streets: run ? run.streets.length : 0,
              screen: screen, stage: run ? run.stageIndex : -1, army: run ? run.army : null,
+             quick: run && run.quick ? { mode: run.quick.mode, size: run.quick.size, diff: run.quick.diff, id: run.quick.id, medal: run.quick.medal || 0, qfog: run.qfog || null } : null,
+             qp: { strip: qp.qb.strip, note: qp.note, sel: qp.sel, sk: qp.sk, n: qp.qb.n }, theme: DATA.campaign ? DATA.campaign.theme : null,
              camp: run ? run.camp : null, dev: devActive(), ups: DATA.upgradesOn || [], mods: DATA.mods || null, pool: DATA.draftPool || null,
              mil: run ? run.mil || 0 : 0, milLost: run ? run.milLost || 0 : 0, eups: enemyUps(), emods: DATA.emods || null, bmods: bt ? bt.mods : null,
              lastReport: run && run.lastBattle && run.lastBattle.report && run.lastBattle.report.rows ? { rows: run.lastBattle.report.rows, mil: run.lastBattle.report.mil, lost: run.lastBattle.report.lost } : null,
