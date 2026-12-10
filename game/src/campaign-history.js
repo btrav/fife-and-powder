@@ -640,6 +640,863 @@ var FP_CAMPAIGN_HISTORY = {
         ]
       }
     ]
+  },
+  stonypoint: {
+    name: 'Stony Point',
+    years: '1779',
+    flavour: 'Midnight on the Hudson: picked light infantry storm a fort with the bayonet alone.',
+    places: [
+      { id: 'sandy-beach', name: 'Sandy Beach Camp' },
+      { id: 'mountain-trail', name: 'The Mountain Trail' },
+      { id: 'springsteel-farm', name: 'Springsteel\'s Farm' },
+      { id: 'flooded-marsh', name: 'The Flooded Marsh' },
+      { id: 'the-abatis', name: 'The Abatis' },
+      { id: 'the-flagstaff', name: 'The Flagstaff' }
+    ],
+    lessons: [
+      // ---- sandy-beach ----
+      {
+        id: 'picked-men',
+        stageId: 'sandy-beach',
+        title: 'A Picked Corps',
+        body: 'Anthony Wayne\'s Corps of Light Infantry was a picked force of about 1,200 to 1,300 men, chosen from many Continental regiments. On July 14, 1779, gathered at Sandy Beach on the Hudson, they were told to shave, powder their hair and check their rations. Nobody told them where they were going. Most learned their target only the next evening.',
+        quiz: {
+          question: 'What were the men told to do at Sandy Beach?',
+          options: ['Load their muskets', 'Shave and powder their hair', 'Paint their faces'],
+          answerIndex: 1
+        },
+        sources: [
+          { title: 'American Battlefield Trust: The Battle for Stony Point', url: 'https://www.battlefields.org/learn/articles/stony-point-battle' },
+          { title: 'American Battlefield Trust: The Battle of Stony Point', url: 'https://www.battlefields.org/learn/articles/battle-stony-point' }
+        ]
+      },
+      {
+        id: 'island-at-high-tide',
+        stageId: 'sandy-beach',
+        title: 'An Island at High Tide',
+        body: 'On May 31, 1779, the British seized Stony Point, a rocky headland rising about 150 feet above the Hudson River. They left roughly 600 men there, mostly of the 17th Regiment of Foot, behind two lines of earthworks. Marshes ringed the point, and at high tide it became an island, joined to the shore only by a narrow causeway.',
+        quiz: {
+          question: 'What happened to Stony Point at high tide?',
+          options: ['It sank under water', 'Ships could sail over it', 'It became an island'],
+          answerIndex: 2
+        },
+        sources: [
+          { title: 'NY State Parks: Stony Point Battlefield State Historic Site', url: 'https://www.parks.ny.gov/historic-sites/stonypointbattlefield/details.aspx' },
+          { title: 'American Battlefield Trust: The Battle of Stony Point', url: 'https://www.battlefields.org/learn/articles/battle-stony-point' },
+          { title: 'Mount Vernon: Battle of Stony Point', url: 'https://edit.mountvernon.org/digital-encyclopedia/article/battle-of-stony-point' }
+        ]
+      },
+
+      // ---- mountain-trail ----
+      {
+        id: 'single-file',
+        stageId: 'mountain-trail',
+        title: 'Single File Over the Hills',
+        body: 'Around noon on July 15, 1779, the light infantry left Sandy Beach for a march of about 14 miles. Wayne wrote that the roads were "exceedingly bad and narrow," and on the trail through the mountains the men walked in single file for most of the way. At 8 that evening the head of the column reached a farm about a mile and a half from the enemy.',
+        quiz: {
+          question: 'How did the men march for most of the way?',
+          options: ['In single file', 'In wagons', 'By boat down the river'],
+          answerIndex: 0
+        },
+        sources: [
+          { title: 'Founders Online: Anthony Wayne to George Washington, 17 July 1779', url: 'https://founders.archives.gov/documents/Washington/03-21-02-0444' },
+          { title: 'American Battlefield Trust: The Battle for Stony Point', url: 'https://www.battlefields.org/learn/articles/stony-point-battle' }
+        ]
+      },
+      {
+        id: 'no-war-cry',
+        stageId: 'mountain-trail',
+        title: 'Silence, Then a Shout',
+        body: 'Wayne\'s written plan demanded the strictest silence once the troops began to advance. Only when the works were forced were the men to shout the watchword, "The Fort\'s our own!", loudly and again and again. A later legend has them charging uphill crying "Remember Paoli!", a reference to the 1777 Paoli massacre, but no witness on either side reported hearing it.',
+        quiz: {
+          question: 'What did the plan order the men to do while advancing?',
+          options: ['Shout "Remember Paoli!"', 'Beat the drums', 'Keep strict silence'],
+          answerIndex: 2
+        },
+        sources: [
+          { title: 'Founders Online: Wayne\'s Plan of Attack, c. 15 July 1779', url: 'https://founders.archives.gov/documents/Washington/03-21-02-0416-0002' },
+          { title: 'Journal of the American Revolution: The Mythology of Stony Point', url: 'https://allthingsliberty.com/2016/11/mythology-stony-point/' }
+        ]
+      },
+
+      // ---- springsteel-farm ----
+      {
+        id: 'white-paper',
+        stageId: 'springsteel-farm',
+        title: 'White Paper in the Hats',
+        body: 'At David Springsteel\'s farm, about a mile and a half from the fort, the men finally learned their target. Each man was to fix a piece of white paper on his hat or cap, so that in the dark Americans could tell friend from foe. Wayne split them into two columns, to strike from the south and the north, while a third, smaller party made a feint in the centre.',
+        quiz: {
+          question: 'What did each man fix to his hat?',
+          options: ['A sprig of green leaves', 'A piece of white paper', 'A red ribbon'],
+          answerIndex: 1
+        },
+        sources: [
+          { title: 'Founders Online: Wayne\'s Plan of Attack, c. 15 July 1779', url: 'https://founders.archives.gov/documents/Washington/03-21-02-0416-0002' },
+          { title: 'American Battlefield Trust: The Battle for Stony Point', url: 'https://www.battlefields.org/learn/articles/stony-point-battle' },
+          { title: 'Mount Vernon: Battle of Stony Point', url: 'https://edit.mountvernon.org/digital-encyclopedia/article/battle-of-stony-point' }
+        ]
+      },
+      {
+        id: 'five-hundred-dollars',
+        stageId: 'springsteel-farm',
+        title: 'Five Hundred Dollars',
+        body: 'Wayne\'s plan offered cash to the boldest. The first man inside the fort would get 500 dollars and an immediate promotion, the second 400, the third 300, the fourth 200 and the fifth 100. That is one reason officers later took such care to record exactly who went over the wall first and who came second.',
+        quiz: {
+          question: 'What was promised to the first man into the fort?',
+          options: ['A horse and saddle', 'A farm in the West', '500 dollars and a promotion'],
+          answerIndex: 2
+        },
+        sources: [
+          { title: 'Founders Online: Wayne\'s Plan of Attack, c. 15 July 1779', url: 'https://founders.archives.gov/documents/Washington/03-21-02-0416-0002' },
+          { title: 'Journal of the American Revolution: The Mythology of Stony Point', url: 'https://allthingsliberty.com/2016/11/mythology-stony-point/' },
+          { title: 'American Battlefield Trust: The Battle for Stony Point', url: 'https://www.battlefields.org/learn/articles/stony-point-battle' }
+        ]
+      },
+
+      // ---- flooded-marsh ----
+      {
+        id: 'chest-deep',
+        stageId: 'flooded-marsh',
+        title: 'Chest-Deep in the Marsh',
+        body: 'Wayne\'s own column was to cross the marsh south of the point, but the tide was in. Wayne reported that the marsh in front of the fort was "overflowed by the tide," which made the approach harder than expected. His men waded through water up to their chests to reach the shore below the fort. The attack began at about twenty minutes past midnight.',
+        quiz: {
+          question: 'What made crossing the marsh so hard?',
+          options: ['Thick ice', 'The rising tide', 'A British ship in the way'],
+          answerIndex: 1
+        },
+        sources: [
+          { title: 'Founders Online: Anthony Wayne to George Washington, 17 July 1779', url: 'https://founders.archives.gov/documents/Washington/03-21-02-0444' },
+          { title: 'American Battlefield Trust: The Battle for Stony Point', url: 'https://www.battlefields.org/learn/articles/stony-point-battle' },
+          { title: 'American Battlefield Trust: The Battle of Stony Point', url: 'https://www.battlefields.org/learn/articles/battle-stony-point' }
+        ]
+      },
+      {
+        id: 'bayonets-only',
+        stageId: 'flooded-marsh',
+        title: 'Bayonets Only',
+        body: 'The two attacking columns went in with muskets unloaded and bayonets fixed, told to place their "whole dependance on the bayonet." The orders were harsh: an officer was to kill on the spot any soldier who fired without orders or tried to retreat a single foot. Only the small party in the centre was meant to fire, to draw the defenders\' attention.',
+        quiz: {
+          question: 'How did the two main columns carry their muskets?',
+          options: ['Unloaded, with bayonets fixed', 'Loaded with double shot', 'Slung on their backs, unused'],
+          answerIndex: 0
+        },
+        sources: [
+          { title: 'Founders Online: Wayne\'s Plan of Attack, c. 15 July 1779', url: 'https://founders.archives.gov/documents/Washington/03-21-02-0416-0002' },
+          { title: 'NY State Parks: Stony Point Battlefield State Historic Site', url: 'https://www.parks.ny.gov/historic-sites/stonypointbattlefield/details.aspx' },
+          { title: 'American Battlefield Trust: The Battle of Stony Point', url: 'https://www.battlefields.org/learn/articles/battle-stony-point' }
+        ]
+      },
+
+      // ---- the-abatis ----
+      {
+        id: 'forlorn-hope',
+        stageId: 'the-abatis',
+        title: 'The Forlorn Hope',
+        body: 'Two rows of abatis, felled trees with their sharpened branches pointing outward, guarded the slopes. Ahead of each main column went a "forlorn hope" of twenty men to hack a path through them. Lieutenant George Knox led one party. Lieutenant Gibbons of the 6th Pennsylvania led the other, and 17 of his 20 men were killed or wounded.',
+        quiz: {
+          question: 'How many of Gibbons\'s 20 men were killed or wounded?',
+          options: ['3', '10', '17'],
+          answerIndex: 2
+        },
+        sources: [
+          { title: 'Founders Online: Anthony Wayne to George Washington, 17 July 1779', url: 'https://founders.archives.gov/documents/Washington/03-21-02-0444' },
+          { title: 'Mount Vernon: Battle of Stony Point', url: 'https://edit.mountvernon.org/digital-encyclopedia/article/battle-of-stony-point' },
+          { title: 'Journal of the American Revolution: The Mythology of Stony Point', url: 'https://allthingsliberty.com/2016/11/mythology-stony-point/' }
+        ]
+      },
+      {
+        id: 'wayne-wounded',
+        stageId: 'the-abatis',
+        title: 'A Ball Grazes the General',
+        body: 'As he passed the last abatis, Wayne was hit: a musket ball grazed his head. Two of his aides held him up and helped him on into the works. In his first short note to Washington he wrote that the pain from a wound in his head stopped him saying more. He recovered within days.',
+        quiz: {
+          question: 'Where was Wayne hit?',
+          options: ['In the head', 'In the leg', 'He was not hit'],
+          answerIndex: 0
+        },
+        sources: [
+          { title: 'Founders Online: Anthony Wayne to George Washington, 17 July 1779', url: 'https://founders.archives.gov/documents/Washington/03-21-02-0444' },
+          { title: 'Founders Online: Anthony Wayne to George Washington, 16 July 1779', url: 'https://founders.archives.gov/documents/Washington/03-21-02-0432' },
+          { title: 'American Battlefield Trust: The Battle for Stony Point', url: 'https://www.battlefields.org/learn/articles/stony-point-battle' }
+        ]
+      },
+
+      // ---- the-flagstaff ----
+      {
+        id: 'fleury-flag',
+        stageId: 'the-flagstaff',
+        title: 'Fleury Strikes the Flag',
+        body: 'Lieutenant Colonel Francois de Fleury, a French officer serving in the Continental Army, led the vanguard of Wayne\'s column and was the first over the walls. Wayne reported that Fleury "struck the enemies standard with his own hand." Congress gave medals for Stony Point to Wayne, Fleury and Major John Stewart; Fleury\'s shows Mars trampling a British flag.',
+        quiz: {
+          question: 'What did Fleury do inside the fort?',
+          options: ['Spiked the cannons', 'Struck the British flag', 'Rang the alarm bell'],
+          answerIndex: 1
+        },
+        sources: [
+          { title: 'Founders Online: Anthony Wayne to George Washington, 17 July 1779', url: 'https://founders.archives.gov/documents/Washington/03-21-02-0444' },
+          { title: 'Smithsonian: Comitia Americana Medals, Francois de Fleury', url: 'https://si.edu/spotlight/comitia-americana-medals/francois-louis-teissedre-de-fleury' },
+          { title: 'Mount Vernon: Battle of Stony Point', url: 'https://edit.mountvernon.org/digital-encyclopedia/article/battle-of-stony-point' }
+        ]
+      },
+      {
+        id: 'given-up-again',
+        stageId: 'the-flagstaff',
+        title: 'Won, Then Given Up',
+        body: 'The fort fell in about half an hour, and nearly 500 of the garrison were taken prisoner. Wayne wrote that his men "scorned to take the lives" of beaten enemies who called for mercy. But Washington judged the post too exposed to hold if British ships came back. The Americans carried off the guns and stores, wrecked the works and left, and on July 19 the British returned.',
+        quiz: {
+          question: 'What happened to Stony Point a few days after the attack?',
+          options: ['It became Washington\'s headquarters', 'The Americans left it and the British returned', 'It was turned into a prison'],
+          answerIndex: 1
+        },
+        sources: [
+          { title: 'NY State Parks: Stony Point Battlefield State Historic Site', url: 'https://www.parks.ny.gov/historic-sites/stonypointbattlefield/details.aspx' },
+          { title: 'Founders Online: Anthony Wayne to George Washington, 17 July 1779', url: 'https://founders.archives.gov/documents/Washington/03-21-02-0444' },
+          { title: 'American Battlefield Trust: The Battle of Stony Point', url: 'https://www.battlefields.org/learn/articles/battle-stony-point' },
+          { title: 'Mount Vernon: Battle of Stony Point', url: 'https://edit.mountvernon.org/digital-encyclopedia/article/battle-of-stony-point' }
+        ]
+      }
+    ]
+  },
+  marion: {
+    name: 'Marion in the Swamps',
+    years: '1780-81',
+    flavour: 'Strike by night, vanish into the swamp: Francis Marion\'s partisans in the low country.',
+    places: [
+      { id: 'great-savannah', name: 'The Great Savannah' },
+      { id: 'blue-savannah', name: 'Blue Savannah' },
+      { id: 'black-mingo', name: 'Black Mingo Creek' },
+      { id: 'tearcoat-swamp', name: 'Tearcoat Swamp' },
+      { id: 'snows-island', name: 'Snow\'s Island' },
+      { id: 'fort-watson', name: 'Fort Watson' }
+    ],
+    lessons: [
+      // ---- great-savannah ----
+      {
+        id: 'who-was-marion',
+        stageId: 'great-savannah',
+        title: 'Saved by a Broken Ankle',
+        body: 'Francis Marion, born around 1732 to a Huguenot family, was a South Carolina planter who owned enslaved people. His first war was South Carolina\'s harsh campaign against the Cherokee in 1759-61. When the British took Charleston in May 1780, he was out of the city recovering from a broken ankle, and so escaped capture. Soon he rode into General Gates\'s camp with about two dozen men.',
+        quiz: {
+          question: 'Why did Marion escape capture at Charleston?',
+          options: ['He was away, recovering from a broken ankle', 'He swam out of the harbour', 'He was in France that spring'],
+          answerIndex: 0
+        },
+        sources: [
+          { title: 'American Battlefield Trust: Francis Marion', url: 'https://www.battlefields.org/learn/biographies/francis-marion' },
+          { title: 'NPS: Francis Marion', url: 'https://www.nps.gov/people/francis-marion.htm' },
+          { title: 'American Battlefield Trust: Ambush, Francis Marion and the Art of Guerrilla Warfare', url: 'https://www.battlefields.org/learn/articles/ambush-francis-marion-and-art-guerrilla-warfare' },
+          { title: 'Smithsonian Magazine: The Swamp Fox', url: 'https://www.smithsonianmag.com/history/the-swamp-fox-157330429/' }
+        ]
+      },
+      {
+        id: 'rescued-marylanders',
+        stageId: 'great-savannah',
+        title: 'Rescued, but Unwilling',
+        body: 'On August 25, 1780, Marion and about 70 men surprised a British and Loyalist guard at Thomas Sumter\'s abandoned plantation near Nelson\'s Ferry. They freed about 150 Maryland Continentals captured at Camden nine days before. But the rescued regulars did not want militia officers over them, and some simply left. Marion warned General Gates that they would "desert, to a man" and soon sent them on.',
+        quiz: {
+          question: 'How did the rescued Marylanders feel about serving with Marion?',
+          options: ['They joined him gladly', 'They did not want to serve under him', 'They asked to stay for the whole war'],
+          answerIndex: 1
+        },
+        sources: [
+          { title: 'Journal of the American Revolution: Surprise Attack at Great Savannah', url: 'https://allthingsliberty.com/2026/03/surprise-attack-at-great-savannah/' },
+          { title: 'American Battlefield Trust: "I am certain they will desert" (Marion to Gates, 29 August 1780)', url: 'https://www.battlefields.org/learn/primary-sources/i-am-certain-they-will-desert-francis-marion-battle-great-savannah' }
+        ]
+      },
+
+      // ---- blue-savannah ----
+      {
+        id: 'blue-savannah-ambush',
+        stageId: 'blue-savannah',
+        title: 'Back Into the Swamp',
+        body: 'On September 4, 1780, Marion, with about 50 mounted men, met a Loyalist militia force nearly five times larger under Major Micajah Ganey. His advance guard scattered Ganey\'s own advance party. Then Marion fell back into the Blue Savannah swamp, circled around and ambushed the rest, who fired one volley and fled. Afterwards about sixty volunteers joined Marion, doubling his band.',
+        quiz: {
+          question: 'What did Marion do after falling back into the swamp?',
+          options: ['He surrendered', 'He built a log fort', 'He circled around and set an ambush'],
+          answerIndex: 2
+        },
+        sources: [
+          { title: 'Encyclopedia of the American Revolution (Encyclopedia.com): Blue Savannah', url: 'https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/blue-savannah-south-carolina' },
+          { title: 'SC Department of Archives and History: Battles, Skirmishes and Actions of the Revolution in South Carolina', url: 'https://scdah.sc.gov/sites/scdah/files/Documents/Research%20and%20Genealogy/Resources/Military%20Records/BattlesSkirmishes.pdf' }
+        ]
+      },
+      {
+        id: 'ganey-switches',
+        stageId: 'blue-savannah',
+        title: 'Enemies, Then Comrades',
+        body: 'In the low country this was a war between neighbours as much as a war against Britain. The Loyalist militia Marion beat at Blue Savannah were local men under Micajah Ganey, and one of Ganey\'s captains, Jesse Barefield, had earlier served in the South Carolina Continentals. Two years later, Ganey and about 40 of his men had changed sides and were riding with Marion.',
+        quiz: {
+          question: 'What had Ganey and his men done by 1782?',
+          options: ['Sailed home to England', 'Captured Marion', 'Changed sides and joined Marion'],
+          answerIndex: 2
+        },
+        sources: [
+          { title: 'Encyclopedia of the American Revolution (Encyclopedia.com): Blue Savannah', url: 'https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/blue-savannah-south-carolina' },
+          { title: 'American Battlefield Trust: Ambush, Francis Marion and the Art of Guerrilla Warfare', url: 'https://www.battlefields.org/learn/articles/ambush-francis-marion-and-art-guerrilla-warfare' }
+        ]
+      },
+
+      // ---- black-mingo ----
+      {
+        id: 'horse-named-ball',
+        stageId: 'black-mingo',
+        title: 'A Horse Named Ball',
+        body: 'Near midnight on September 28, 1780, Marion\'s men rode to surprise Colonel John Coming Ball\'s 46 Loyalists at a tavern near Shepherd\'s Ferry on Black Mingo Creek. The noise of horses crossing a bridge woke the guard, so Ball\'s men were ready. Even so, after a short, sharp fight they gave way. Marion took Ball\'s fine horse, renamed it Ball, and rode it for the rest of the war.',
+        quiz: {
+          question: 'What did Marion name the horse he captured?',
+          options: ['Ball', 'Liberty', 'Swamp Fox'],
+          answerIndex: 0
+        },
+        sources: [
+          { title: 'Encyclopedia of the American Revolution (Encyclopedia.com): Black Mingo Creek', url: 'https://encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/black-mingo-creek-south-carolina' },
+          { title: 'South Carolina Historical Society: The Skirmish at Black Mingo Creek', url: 'https://schistory.org/september-1780-francis-marion-and-his-men-defeat-the-british-in-the-skirmish-at-black-mingo-creek/' }
+        ]
+      },
+      {
+        id: 'jim-capers',
+        stageId: 'black-mingo',
+        title: 'The Drum Major',
+        body: 'Black South Carolinians fought on both sides of this war, and some rode with Marion. Jim Capers, a drum major who enlisted in 1775, served with Marion\'s partisans from 1780. At Eutaw Springs in 1781 he took sword cuts to the head and face and a shot through his side. Whether he was free when he enlisted is still debated. He applied for a pension in 1849, at about 107.',
+        quiz: {
+          question: 'What was Jim Capers\'s job in the army?',
+          options: ['Drum major', 'Ship\'s cook', 'Surgeon'],
+          answerIndex: 0
+        },
+        sources: [
+          { title: 'American Battlefield Trust: Jim Capers', url: 'https://battlefields.org/learn/biographies/jim-capers' },
+          { title: 'Age of Revolutions: The Drum Major\'s Revolution (Jim Capers and Francis Marion)', url: 'https://ageofrevolutions.com/2026/01/26/the-drum-majors-revolution-the-black-patriot-experience-through-the-eyes-of-jim-capers-and-francis-marion/' }
+        ]
+      },
+
+      // ---- tearcoat-swamp ----
+      {
+        id: 'tearcoat-midnight',
+        stageId: 'tearcoat-swamp',
+        title: 'Midnight at Tearcoat',
+        body: 'In October 1780, Loyalist militia under Samuel Tynes were gathering by Tearcoat Swamp and, it seems, had posted no sentries. Shortly after midnight on October 25, Marion\'s 150 men struck from three sides and the Loyalists scattered. Marion lost no one and took about 80 horses with saddles, plus muskets and ammunition. Some of the beaten Loyalists later joined Marion\'s own band.',
+        quiz: {
+          question: 'What did Marion\'s men capture at Tearcoat Swamp?',
+          options: ['A British warship', 'Lord Cornwallis', 'About 80 horses'],
+          answerIndex: 2
+        },
+        sources: [
+          { title: 'American Battlefield Trust: Tearcoat Swamp', url: 'https://www.battlefields.org/learn/revolutionary-war/battles/tearcoat-swamp' },
+          { title: 'Encyclopedia of the American Revolution (Encyclopedia.com): Tearcoat Swamp', url: 'https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/tearcoat-swamp-south-carolina' }
+        ]
+      },
+      {
+        id: 'the-old-fox',
+        stageId: 'tearcoat-swamp',
+        title: 'Who Named the Swamp Fox?',
+        body: 'On November 8, 1780, Banastre Tarleton chased Marion for some seven hours and 26 miles until Marion vanished into Ox Swamp. The famous tale says Tarleton gave up, grumbling that the devil himself could not catch "this damned old fox," and the Swamp Fox was named. But historians hedge it: he "is said to have" said it, or "supposedly" did. In his own later history, Tarleton claimed he would have caught Marion had he not been called away.',
+        quiz: {
+          question: 'How do historians describe Tarleton\'s "old fox" remark?',
+          options: ['As something he supposedly said', 'As a line from his official report', 'As a letter to the King'],
+          answerIndex: 0
+        },
+        sources: [
+          { title: 'American Battlefield Trust: Ox Swamp', url: 'https://www.battlefields.org/learn/revolutionary-war/battles/ox-swamp' },
+          { title: 'Museum of the American Revolution: The Swamp Fox (excerpt, John Oller)', url: 'https://www.amrevmuseum.org/read-the-revolution/the-swamp-fox' },
+          { title: 'NPS Ninety Six NHS: General Francis Marion', url: 'https://www.nps.gov/nisi/learn/historyculture/general-francis-marion.htm' }
+        ]
+      },
+
+      // ---- snows-island ----
+      {
+        id: 'island-camp',
+        stageId: 'snows-island',
+        title: 'The Island Camp',
+        body: 'Snow\'s Island, about 5,000 acres of swampy forest where the Pee Dee River meets Lynches and Clark\'s creeks, became Marion\'s base in the winter of 1780-81. His men felled trees and broke bridges to guard the approaches. In March 1781 a British force under Welbore Ellis Doyle raided the camp, but the defenders destroyed the supplies and ammunition before they could be taken.',
+        quiz: {
+          question: 'What did the defenders do when Doyle raided Snow\'s Island?',
+          options: ['Handed over the ammunition', 'Burned the British boats', 'Destroyed the supplies first'],
+          answerIndex: 2
+        },
+        sources: [
+          { title: 'The Liberty Trail: Snow\'s Island', url: 'https://thelibertytrail.org/travel-inspirations/tours/snows-island' },
+          { title: 'U.S. Senate: General Marion Inviting a British Officer to Share His Meal', url: 'https://www.senate.gov/art-artifacts/fine-art/paintings/33_00002_000.htm' },
+          { title: 'Smithsonian Magazine: The Swamp Fox', url: 'https://www.smithsonianmag.com/history/the-swamp-fox-157330429/' }
+        ]
+      },
+      {
+        id: 'sweet-potato-painting',
+        stageId: 'snows-island',
+        title: 'The Sweet Potato Dinner',
+        body: 'A painting by John Blake White, now in the U.S. Senate\'s collection, shows Marion at Snow\'s Island offering a visiting British officer a meal of roasted sweet potatoes. Legend says the officer was so impressed that he changed sides; no one has proved it. Even the cook is disputed: one veteran\'s pension claim says he roasted the potatoes himself, while the Black man in the painting has been identified as Oscar.',
+        quiz: {
+          question: 'Which part of the sweet potato story is unproven?',
+          options: ['That Marion had a camp at Snow\'s Island', 'That the British officer changed sides', 'That the painting exists'],
+          answerIndex: 1
+        },
+        sources: [
+          { title: 'U.S. Senate: General Marion Inviting a British Officer to Share His Meal', url: 'https://www.senate.gov/art-artifacts/fine-art/paintings/33_00002_000.htm' },
+          { title: 'Smithsonian Magazine: The Swamp Fox', url: 'https://www.smithsonianmag.com/history/the-swamp-fox-157330429/' },
+          { title: 'Boston 1775 (J. L. Bell): Rediscovering Oscar Marion', url: 'https://boston1775.blogspot.com/2006/12/rediscovering-oscar-marion.html?m=1' }
+        ]
+      },
+
+      // ---- fort-watson ----
+      {
+        id: 'maham-tower',
+        stageId: 'fort-watson',
+        title: 'Maham\'s Log Tower',
+        body: 'The British built Fort Watson on top of an old Native American mound by the Santee River. In April 1781 Marion and Henry Lee besieged it, but they had no cannon. So Lieutenant Colonel Hezekiah Maham proposed a tower of notched logs. Built in one night, it rose about 30 feet, above the fort\'s walls, and at dawn riflemen fired down into the fort. On April 23 the garrison surrendered.',
+        quiz: {
+          question: 'How did the Americans fire into Fort Watson without cannon?',
+          options: ['From boats on the river', 'From a log tower', 'Through a tunnel'],
+          answerIndex: 1
+        },
+        sources: [
+          { title: 'American Battlefield Trust: Siege of Fort Watson', url: 'https://battlefields.org/learn/revolutionary-war/battles/siege-fort-watson' },
+          { title: 'NPS: Francis Marion', url: 'https://www.nps.gov/people/francis-marion.htm' }
+        ]
+      },
+      {
+        id: 'never-freed',
+        stageId: 'fort-watson',
+        title: 'Oscar, Who Was Never Freed',
+        body: 'Oscar, a man Marion enslaved, went with him through the war. A veteran who knew them both wrote that Oscar stayed with Marion through all his difficulties; he cooked, mended clothes and probably fought too. Marion fought for American liberty but kept people enslaved, and Oscar never received his freedom. Almost nothing else is known of him, because enslaved people rarely appear in the records.',
+        quiz: {
+          question: 'What did Oscar never receive?',
+          options: ['A uniform', 'His freedom', 'A horse'],
+          answerIndex: 1
+        },
+        sources: [
+          { title: 'Boston 1775 (J. L. Bell): Rediscovering Oscar Marion', url: 'https://boston1775.blogspot.com/2006/12/rediscovering-oscar-marion.html?m=1' },
+          { title: 'Smithsonian Magazine: The Swamp Fox', url: 'https://www.smithsonianmag.com/history/the-swamp-fox-157330429/' },
+          { title: 'Age of Revolutions: The Drum Major\'s Revolution (Jim Capers and Francis Marion)', url: 'https://ageofrevolutions.com/2026/01/26/the-drum-majors-revolution-the-black-patriot-experience-through-the-eyes-of-jim-capers-and-francis-marion/' }
+        ]
+      }
+    ]
+  },
+  cowpens: {
+    name: 'Cowpens and the Carolinas',
+    years: '1780-81',
+    flavour: 'Backcountry riflemen, a cattle pasture and a trap: the war turns in the Carolinas.',
+    places: [
+      { id: 'kings-mountain', name: 'Kings Mountain' },
+      { id: 'the-cow-pens', name: 'The Cow Pens' },
+      { id: 'militia-line', name: 'The Militia Line' },
+      { id: 'continental-line', name: 'The Continental Line' },
+      { id: 'washingtons-charge', name: 'Washington\'s Charge' },
+      { id: 'guilford-courthouse', name: 'Guilford Courthouse' }
+    ],
+    lessons: [
+      // ---- kings-mountain ----
+      {
+        id: 'only-one-briton',
+        stageId: 'kings-mountain',
+        title: 'Only One Briton',
+        body: 'On October 7, 1780, Patriot militia attacked a Loyalist force on a rocky hilltop at Kings Mountain, South Carolina. Its commander, Major Patrick Ferguson, was killed, and roughly 700 of his men were captured. Strangest of all, almost no one there was British. The Park Service puts it plainly: other than Ferguson, everyone on that hill, on both sides, was an American.',
+        quiz: {
+          question: 'Who was the only non-American at Kings Mountain?',
+          options: ['Banastre Tarleton', 'Major Patrick Ferguson', 'Lord Cornwallis'],
+          answerIndex: 1
+        },
+        sources: [
+          { title: 'NPS Kings Mountain NMP: Patriots and Loyalists', url: 'https://www.nps.gov/kimo/learn/patriots-and-loyalists.htm' },
+          { title: 'American Battlefield Trust: Kings Mountain', url: 'https://www.battlefields.org/learn/revolutionary-war/battles/kings-mountain' },
+          { title: 'NPS Blue Ridge Parkway: Overmountain Victory', url: 'https://www.nps.gov/blri/learn/historyculture/overmountain-men.htm' }
+        ]
+      },
+      {
+        id: 'fire-and-sword',
+        stageId: 'kings-mountain',
+        title: 'Over the Mountains',
+        body: 'In the autumn of 1780, Ferguson warned the settlers beyond the Appalachians that unless they stayed loyal he would hang their leaders and lay waste their land "with fire and sword." It backfired. Nearly 1,000 mounted riflemen, the "Overmountain Men," crossed the Blue Ridge to find him. They used stealth to surprise Ferguson\'s camp, and in about an hour it was over.',
+        quiz: {
+          question: 'What did Ferguson\'s threat lead the Overmountain Men to do?',
+          options: ['Stay home and keep quiet', 'Swear loyalty to the King', 'Cross the mountains to attack him'],
+          answerIndex: 2
+        },
+        sources: [
+          { title: 'NPS Blue Ridge Parkway: Overmountain Victory', url: 'https://www.nps.gov/blri/learn/historyculture/overmountain-men.htm' },
+          { title: 'American Battlefield Trust: Kings Mountain', url: 'https://www.battlefields.org/learn/revolutionary-war/battles/kings-mountain' }
+        ]
+      },
+
+      // ---- the-cow-pens ----
+      {
+        id: 'what-is-a-cowpens',
+        stageId: 'the-cow-pens',
+        title: 'What Is a Cowpens?',
+        body: 'A "cowpens" was just what it sounds like: a pasture where cattle were kept. Settlers wintered their cattle on the rich grass near Thicketty Mountain, and grazing kept the ground open. In January 1781 Daniel Morgan chose this well-known cow pasture to make his stand, with rising ground for his regulars and the Broad River behind his men.',
+        quiz: {
+          question: 'What was "the Cow Pens" before the battle?',
+          options: ['A cattle pasture', 'A British fort', 'A tobacco farm'],
+          answerIndex: 0
+        },
+        sources: [
+          { title: 'NPS Cowpens NB: From Cow Pasture to Battlefield', url: 'https://www.nps.gov/places/from-cow-pasture-to-battlefield.htm' },
+          { title: 'NPS Cowpens NB: Frequently Asked Questions', url: 'https://nps.gov/cowp/faqs.htm' },
+          { title: 'American Battlefield Trust: Cowpens', url: 'https://www.battlefields.org/learn/articles/cowpens' }
+        ]
+      },
+      {
+        id: 'night-before',
+        stageId: 'the-cow-pens',
+        title: 'The Night Before',
+        body: 'Banastre Tarleton, only 26, had been chasing Morgan for days. On January 16, 1781, Morgan stopped at the Cowpens with the flooded Broad River six miles behind him. That night he went from campfire to campfire encouraging his men, even proposing a contest of bravery between the Georgia and Carolina companies. One soldier remembered the army "in good spirits and very willing to fight."',
+        quiz: {
+          question: 'What did Morgan do on the night before the battle?',
+          options: ['Went from campfire to campfire', 'Slept in a farmhouse', 'Rode off to find Greene'],
+          answerIndex: 0
+        },
+        sources: [
+          { title: 'NPS: Battle of Cowpens', url: 'https://www.nps.gov/articles/000/battle-of-cowpens.htm' },
+          { title: 'American Battlefield Trust: Cowpens', url: 'https://www.battlefields.org/learn/articles/cowpens' }
+        ]
+      },
+
+      // ---- militia-line ----
+      {
+        id: 'two-volleys',
+        stageId: 'militia-line',
+        title: 'Just Two Volleys',
+        body: 'Morgan built his plan around what militia could really do. Sharpshooters behind trees went first, picking off officers and dragoons. Behind them, Andrew Pickens\'s militia were ordered to fire two volleys and then fall back behind the Continentals. Their falling back was not a rout: it was part of the plan.',
+        quiz: {
+          question: 'What were Pickens\'s militia ordered to do?',
+          options: ['Hold their ground to the last man', 'Fire two volleys, then fall back', 'Charge the British cannons'],
+          answerIndex: 1
+        },
+        sources: [
+          { title: 'NPS: Battle of Cowpens', url: 'https://www.nps.gov/articles/000/battle-of-cowpens.htm' },
+          { title: 'American Battlefield Trust: Cowpens', url: 'https://www.battlefields.org/learn/articles/cowpens' },
+          { title: 'Mount Vernon: Battle of Cowpens', url: 'https://www.mountvernon.org/library/digitalhistory/digital-encyclopedia/article/battle-of-cowpens' }
+        ]
+      },
+      {
+        id: 'names-we-know',
+        stageId: 'militia-line',
+        title: 'Fifteen Names',
+        body: 'The Park Service can document fifteen Black men who fought for the Americans at Cowpens. Edward Harris said he and his parents were free; he served in the 3rd South Carolina and later the militia. Dick Pickens, Andrew Pickens\'s servant, stayed in the rear; after the battle he took boots from a British officer who seemed dead and traded them for a drink of water.',
+        quiz: {
+          question: 'What did Dick Pickens trade the officer\'s boots for?',
+          options: ['A horse', 'A musket', 'A drink of water'],
+          answerIndex: 2
+        },
+        sources: [
+          { title: 'NPS: Patriot Minorities at the Battle of Cowpens', url: 'https://www.nps.gov/articles/000/patriot-minorities-at-the-battle-of-cowpens.htm' },
+          { title: 'NPS: Battle of Cowpens', url: 'https://www.nps.gov/articles/000/battle-of-cowpens.htm' }
+        ]
+      },
+
+      // ---- continental-line ----
+      {
+        id: 'mistaken-order',
+        stageId: 'continental-line',
+        title: 'The Order Nobody Meant',
+        body: 'John Eager Howard ordered the right end of his Continental line to turn slightly to face a threat. In the din, the men took it as an order to retreat, and the line began walking back in good order. The British, sure they had won, rushed after them, their own ranks breaking up. Then the Continentals turned, fired a volley together and charged with the bayonet.',
+        quiz: {
+          question: 'Why did Howard\'s line start to fall back?',
+          options: ['A mistaken order', 'They ran out of powder', 'Morgan told them to go home'],
+          answerIndex: 0
+        },
+        sources: [
+          { title: 'NPS: Battle of Cowpens', url: 'https://www.nps.gov/articles/000/battle-of-cowpens.htm' },
+          { title: 'Mount Vernon: Battle of Cowpens', url: 'https://www.mountvernon.org/library/digitalhistory/digital-encyclopedia/article/battle-of-cowpens' }
+        ]
+      },
+      {
+        id: 'double-envelopment',
+        stageId: 'continental-line',
+        title: 'The Militia Come Back',
+        body: 'Morgan rode among the men crying, "form, form, my brave fellows! Old Morgan was never beaten!" Then the militia who had fallen back re-formed and came in on one flank, while William Washington\'s horsemen struck the other. Caught on both sides, the British infantry began throwing down their arms. Morgan called it a double envelopment, and the whole battle took less than an hour.',
+        quiz: {
+          question: 'Who came back into the fight on one flank?',
+          options: ['French marines', 'The re-formed militia', 'Hessian grenadiers'],
+          answerIndex: 1
+        },
+        sources: [
+          { title: 'NPS: Battle of Cowpens', url: 'https://www.nps.gov/articles/000/battle-of-cowpens.htm' },
+          { title: 'Mount Vernon: Battle of Cowpens', url: 'https://www.mountvernon.org/library/digitalhistory/digital-encyclopedia/article/battle-of-cowpens' },
+          { title: 'American Battlefield Trust: Cowpens', url: 'https://www.battlefields.org/learn/articles/cowpens' }
+        ]
+      },
+
+      // ---- washingtons-charge ----
+      {
+        id: 'the-bugler',
+        stageId: 'washingtons-charge',
+        title: 'Swords and a Bugler',
+        body: 'Lieutenant Colonel William Washington led the American cavalry. Near the end he fought Tarleton and two officers hand to hand, and a young bugler saved him by shooting a British rider with a raised sabre. Who he was is uncertain: a later painting shows a Black servant firing the shot, but no record of him survives. Tarleton shot Washington\'s horse and escaped.',
+        quiz: {
+          question: 'Who saved William Washington in the sword fight?',
+          options: ['General Morgan', 'A young bugler', 'Tarleton\'s own aide'],
+          answerIndex: 1
+        },
+        sources: [
+          { title: 'NPS: Battle of Cowpens', url: 'https://www.nps.gov/articles/000/battle-of-cowpens.htm' },
+          { title: 'NPS: Patriot Minorities at the Battle of Cowpens', url: 'https://www.nps.gov/articles/000/patriot-minorities-at-the-battle-of-cowpens.htm' },
+          { title: 'Mount Vernon: Battle of Cowpens', url: 'https://www.mountvernon.org/library/digitalhistory/digital-encyclopedia/article/battle-of-cowpens' }
+        ]
+      },
+      {
+        id: 'devil-of-a-whipping',
+        stageId: 'washingtons-charge',
+        title: 'A Devil of a Whipping',
+        body: 'Tarleton brought about 1,150 men to Cowpens. In under an hour, roughly 110 of them were killed and some 200 wounded, and about 500 to 600 were taken prisoner, along with his two small cannons. Morgan lost about 12 killed and 60 wounded. Morgan said he had given Tarleton "a devil of a whipping." Tarleton escaped with a handful of riders.',
+        quiz: {
+          question: 'About how many British were taken prisoner at Cowpens?',
+          options: ['About 50', 'About 5,000', 'About 500 to 600'],
+          answerIndex: 2
+        },
+        sources: [
+          { title: 'Mount Vernon: Battle of Cowpens', url: 'https://www.mountvernon.org/library/digitalhistory/digital-encyclopedia/article/battle-of-cowpens' },
+          { title: 'NPS: Battle of Cowpens', url: 'https://www.nps.gov/articles/000/battle-of-cowpens.htm' },
+          { title: 'American Battlefield Trust: Cowpens', url: 'https://www.battlefields.org/learn/articles/cowpens' }
+        ]
+      },
+
+      // ---- guilford-courthouse ----
+      {
+        id: 'race-to-the-dan',
+        stageId: 'guilford-courthouse',
+        title: 'The Race to the Dan',
+        body: 'After Cowpens, Cornwallis burned his own baggage so his army could move faster and chased the Americans north across North Carolina. Militia slowed him at the river crossings, and in February 1781 General Nathanael Greene\'s army got over the Dan River into Virginia first. Reinforced, Greene came back with about 4,400 men to fight at Guilford Courthouse.',
+        quiz: {
+          question: 'Why did Cornwallis burn his own baggage?',
+          options: ['To move faster', 'To stop disease', 'To signal his navy'],
+          answerIndex: 0
+        },
+        sources: [
+          { title: 'NPS: Battle of Cowpens', url: 'https://www.nps.gov/articles/000/battle-of-cowpens.htm' },
+          { title: 'NC Department of Natural and Cultural Resources: Guilford Courthouse (J-3)', url: 'https://dncr.nc.gov/blog/2024/01/03/guilford-courthouse-j-3' }
+        ]
+      },
+      {
+        id: 'costly-field',
+        stageId: 'guilford-courthouse',
+        title: 'A Win That Cost Too Much',
+        body: 'On March 15, 1781, Greene set three lines about 400 yards apart at Guilford Courthouse. The British broke through and held the field, but about a quarter of Cornwallis\'s army was killed or wounded. His guns did fire into a melee that included his own men, but the story that he ordered it over his officers\' warnings is apocryphal. Cornwallis soon marched to Wilmington, then on into Virginia.',
+        quiz: {
+          question: 'Who held the field at the end of Guilford Courthouse?',
+          options: ['The Americans', 'Nobody: both armies left', 'The British'],
+          answerIndex: 2
+        },
+        sources: [
+          { title: 'NC Department of Natural and Cultural Resources: Guilford Courthouse (J-3)', url: 'https://dncr.nc.gov/blog/2024/01/03/guilford-courthouse-j-3' },
+          { title: 'Mount Vernon: Battle of Guilford Courthouse', url: 'https://www.mountvernon.org/library/digitalhistory/digital-encyclopedia/article/battle-of-guilford-courthouse/' },
+          { title: 'NPS Guilford Courthouse NMP: Patriot Soldiers', url: 'https://home.nps.gov/guco/learn/historyculture/patriot-soldiers.htm' }
+        ]
+      }
+    ]
+  },
+  yorktown: {
+    name: 'Yorktown',
+    years: '1781',
+    flavour: 'French ships, a Franco-American army and the siege that trapped Cornwallis.',
+    places: [
+      { id: 'virginia-capes', name: 'The Virginia Capes' },
+      { id: 'williamsburg-camp', name: 'Williamsburg Camp' },
+      { id: 'first-parallel', name: 'The First Parallel' },
+      { id: 'redoubts-9-10', name: 'Redoubts 9 and 10' },
+      { id: 'york-river', name: 'Storm on the York' },
+      { id: 'surrender-field', name: 'Surrender Field' }
+    ],
+    lessons: [
+      // ---- virginia-capes ----
+      {
+        id: 'battle-of-the-capes',
+        stageId: 'virginia-capes',
+        title: 'The Battle That Sealed the Bay',
+        body: 'On September 5, 1781, a British fleet under Admiral Graves reached the mouth of Chesapeake Bay and found the French fleet of Admiral de Grasse already there, 24 to 28 ships of the line by different counts. They fought until sunset. The British got the worse of it and sailed back to New York, leaving Cornwallis at Yorktown with no help coming by sea.',
+        quiz: {
+          question: 'What did the British fleet do after the Battle of the Capes?',
+          options: ['Landed troops at Yorktown', 'Sailed back to New York', 'Captured de Grasse'],
+          answerIndex: 1
+        },
+        sources: [
+          { title: 'NPS Colonial NHP: Battle of the Capes', url: 'https://home.nps.gov/york/learn/historyculture/battle-of-the-capes.htm' },
+          { title: 'Mount Vernon: Battle of the Chesapeake', url: 'https://www.mountvernon.org/library/digitalhistory/digital-encyclopedia/article/battle-of-the-chesapeake' },
+          { title: 'Encyclopedia of the American Revolution (Encyclopedia.com): Yorktown, Siege of', url: 'https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/yorktown-siege' }
+        ]
+      },
+      {
+        id: 'de-grasse-deadline',
+        stageId: 'virginia-capes',
+        title: 'An Admiral on a Deadline',
+        body: 'Admiral de Grasse brought his fleet north from the French Caribbean for a short season only: he could stay until October 15. He also carried about 3,000 French soldiers, landed near Jamestown to join Lafayette. During the battle off the capes, eight more French warships under the Comte de Barras arrived from Newport, Rhode Island, and the French held the bay.',
+        quiz: {
+          question: 'How long could de Grasse keep his fleet off Virginia?',
+          options: ['All winter', 'For two years', 'Until October 15'],
+          answerIndex: 2
+        },
+        sources: [
+          { title: 'NPS: Washington-Rochambeau Revolutionary Route', url: 'https://www.nps.gov/waro/learn/historyculture/washington-rochambeau-revolutionary-route.htm' },
+          { title: 'NPS Colonial NHP: Battle of the Capes', url: 'https://home.nps.gov/york/learn/historyculture/battle-of-the-capes.htm' }
+        ]
+      },
+
+      // ---- williamsburg-camp ----
+      {
+        id: 'march-south',
+        stageId: 'williamsburg-camp',
+        title: 'Paid in French Coin',
+        body: 'In August 1781 Washington and Rochambeau marched their armies south from the Hudson, roughly 4,250 French and 2,100 Continentals. At Head of Elk in Maryland, Washington paid his men in hard coin borrowed from Rochambeau. By late September some 17,600 allied soldiers had gathered at Williamsburg, and about half the ground troops in the siege that followed were French.',
+        quiz: {
+          question: 'Where did Washington get the hard coin to pay his men?',
+          options: ['He borrowed it from Rochambeau', 'From the British army\'s pay chest', 'From his own farm'],
+          answerIndex: 0
+        },
+        sources: [
+          { title: 'NPS: Washington-Rochambeau Revolutionary Route', url: 'https://www.nps.gov/waro/learn/historyculture/washington-rochambeau-revolutionary-route.htm' },
+          { title: 'NPS Colonial NHP: History of the Siege', url: 'https://home.nps.gov/york/learn/historyculture/history-of-the-siege.htm' },
+          { title: 'Encyclopedia of the American Revolution (Encyclopedia.com): Yorktown, Siege of', url: 'https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/yorktown-siege' }
+        ]
+      },
+      {
+        id: 'james-lafayette',
+        stageId: 'williamsburg-camp',
+        title: 'The Spy Called James',
+        body: 'James, a man enslaved by William Armistead, spied for Lafayette in 1781 with Armistead\'s consent; he later said he often went into the British camp "at the peril of his life." A popular story has him waiting tables at Cornwallis\'s headquarters, but evidence for that is thin. Lafayette praised his "essential services," and in 1787 Virginia freed him. He took the name James Lafayette.',
+        quiz: {
+          question: 'What is doubtful about James Lafayette\'s story?',
+          options: ['That he served at Cornwallis\'s headquarters', 'That he spied for Lafayette', 'That Virginia freed him'],
+          answerIndex: 0
+        },
+        sources: [
+          { title: 'Encyclopedia Virginia: James Lafayette (ca. 1748-1830)', url: 'https://encyclopediavirginia.org/entries/lafayette-james-ca-1748-1830/' },
+          { title: 'Journal of the American Revolution: James Lafayette (James Armistead), American Spy', url: 'https://allthingsliberty.com/2017/09/james-lafayette-james-armistead-american-spy/' }
+        ]
+      },
+
+      // ---- first-parallel ----
+      {
+        id: 'line-in-one-night',
+        stageId: 'first-parallel',
+        title: 'A Trench in One Night',
+        body: 'On the night of October 6, 1781, allied soldiers dug the first siege trench, called a parallel, facing the British works. Rain had softened the ground, and the line went up in a single night. By October 9 the guns were in place. The French opened fire at 3 in the afternoon, and Washington fired the first American gun around 5. French red-hot shot set the British ship Charon ablaze.',
+        quiz: {
+          question: 'Who fired the first American gun at Yorktown?',
+          options: ['Lafayette', 'Alexander Hamilton', 'George Washington'],
+          answerIndex: 2
+        },
+        sources: [
+          { title: 'NPS Colonial NHP: Chronology of the Siege of Yorktown', url: 'https://www.nps.gov/york/learn/historyculture/siegetimeline.htm' },
+          { title: 'NPS Colonial NHP: History of the Siege', url: 'https://home.nps.gov/york/learn/historyculture/history-of-the-siege.htm' },
+          { title: 'Encyclopedia of the American Revolution (Encyclopedia.com): Yorktown, Siege of', url: 'https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/yorktown-siege' }
+        ]
+      },
+      {
+        id: 'turned-adrift',
+        stageId: 'first-parallel',
+        title: 'Freedom Seekers Turned Adrift',
+        body: 'Thousands of enslaved Virginians had fled to the British army, hoping for freedom, and Black labour built the Yorktown fortifications. During the siege, with smallpox spreading, Cornwallis expelled about 2,000 Black people from his lines, and many died. After the surrender, Washington ordered the runaways rounded up and held under guard until they could be returned to the people who claimed to own them.',
+        quiz: {
+          question: 'What did Washington order done with the runaways after the surrender?',
+          options: ['They were given land', 'They were held under guard for return', 'They were shipped to France'],
+          answerIndex: 1
+        },
+        sources: [
+          { title: 'Encyclopedia of the American Revolution (Encyclopedia.com): Yorktown, Siege of', url: 'https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/yorktown-siege' },
+          { title: 'Journal of the American Revolution: The Yorktown Tragedy, Washington\'s Slave Roundup', url: 'https://allthingsliberty.com/2021/10/the-yorktown-tragedy-washingtons-slave-roundup/' },
+          { title: 'Colonial Williamsburg, Trend & Tradition: Revolutionary Fever', url: 'https://www.colonialwilliamsburg.org/discover/resource-hub/trend-tradition-magazine/trend-tradition-autumn-2020/revolutionary-fever/' }
+        ]
+      },
+
+      // ---- redoubts-9-10 ----
+      {
+        id: 'redoubt-ten',
+        stageId: 'redoubts-9-10',
+        title: 'The Password Was Rochambeau',
+        body: 'Two British strongpoints, Redoubts 9 and 10, blocked the allies\' second trench. On the night of October 14, 1781, about 400 Americans under Alexander Hamilton rushed Redoubt 10 with unloaded muskets, so no accidental shot would give them away. Their password was "Rochambeau," the name of the French general. Inside the redoubt, the fighting was over in less than ten minutes.',
+        quiz: {
+          question: 'What was the password for the attack on Redoubt 10?',
+          options: ['Liberty', 'Rochambeau', 'Victory or Death'],
+          answerIndex: 1
+        },
+        sources: [
+          { title: 'American Battlefield Trust: Fix Bayonets, the Revolution\'s Climactic Assault at Yorktown', url: 'https://www.battlefields.org/learn/articles/fix-bayonets-revolutions-climactic-assault-yorktown' },
+          { title: 'Journal of the American Revolution: What They Saw and Did at Yorktown\'s Redoubts 9 and 10', url: 'https://allthingsliberty.com/2020/04/what-they-saw-and-did-at-yorktowns-redoubts-9-and-10/' },
+          { title: 'NPS Colonial NHP: History of the Siege', url: 'https://home.nps.gov/york/learn/historyculture/history-of-the-siege.htm' }
+        ]
+      },
+      {
+        id: 'redoubt-nine',
+        stageId: 'redoubts-9-10',
+        title: 'Raining Bullets',
+        body: 'At the same time, about 400 French soldiers attacked Redoubt 9, held by some 120 British and German troops. The abatis there was still standing, so the French waited under heavy musket fire while their pioneers hacked a way through; one French soldier said "it was raining bullets." The fight took about half an hour, and the French lost 15 killed and 77 wounded.',
+        quiz: {
+          question: 'Why did the French have to wait under fire at Redoubt 9?',
+          options: ['Pioneers had to cut through the abatis', 'Their officers were lost', 'They were waiting for the fleet'],
+          answerIndex: 0
+        },
+        sources: [
+          { title: 'American Battlefield Trust: Fix Bayonets, the Revolution\'s Climactic Assault at Yorktown', url: 'https://www.battlefields.org/learn/articles/fix-bayonets-revolutions-climactic-assault-yorktown' },
+          { title: 'NPS Colonial NHP: History of the Siege', url: 'https://home.nps.gov/york/learn/historyculture/history-of-the-siege.htm' },
+          { title: 'Journal of the American Revolution: What They Saw and Did at Yorktown\'s Redoubts 9 and 10', url: 'https://allthingsliberty.com/2020/04/what-they-saw-and-did-at-yorktowns-redoubts-9-and-10/' }
+        ]
+      },
+
+      // ---- york-river ----
+      {
+        id: 'storm-on-the-river',
+        stageId: 'york-river',
+        title: 'The Storm on the York',
+        body: 'By October 16, 1781, allied cannon were firing on Cornwallis at point-blank range. That night he tried to ferry his army across the York River to Gloucester Point in small boats, hoping to break out toward New York. Around midnight a violent storm blew up and scattered the boats. Next morning a British drummer beat a parley, and an officer with a white flag asked for a ceasefire.',
+        quiz: {
+          question: 'What wrecked Cornwallis\'s escape across the York River?',
+          options: ['A storm', 'A French warship', 'A frozen river'],
+          answerIndex: 0
+        },
+        sources: [
+          { title: 'NPS Colonial NHP: History of the Siege', url: 'https://home.nps.gov/york/learn/historyculture/history-of-the-siege.htm' },
+          { title: 'NPS Colonial NHP: Chronology of the Siege of Yorktown', url: 'https://www.nps.gov/york/learn/historyculture/siegetimeline.htm' },
+          { title: 'Encyclopedia of the American Revolution (Encyclopedia.com): Yorktown, Siege of', url: 'https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/yorktown-siege' }
+        ]
+      },
+      {
+        id: 'rhode-island-regiment',
+        stageId: 'york-river',
+        title: 'Freedom for Service',
+        body: 'In 1778 Rhode Island passed a law promising freedom to enslaved men who enlisted, with their owners paid by the state. Fewer than 200 Black men ever joined its 1st Regiment, which marched south with the allied army to Yorktown in 1781. Freedom came at a heavy price: of about 125 formerly enslaved recruits, roughly 51 died during the war, most likely of disease.',
+        quiz: {
+          question: 'What did Rhode Island\'s 1778 law promise enslaved men who enlisted?',
+          options: ['A farm in Ohio', 'Double pay', 'Their freedom'],
+          answerIndex: 2
+        },
+        sources: [
+          { title: 'American Battlefield Trust: African Americans in the Rhode Island Regiments, 1775-1783', url: 'https://www.battlefields.org/learn/articles/negro-mulatto-or-indian-man-slaves-african-americans-rhode-island-regiments-1775-1783' },
+          { title: 'Mount Vernon: African Americans in the Revolutionary War', url: 'https://www.mountvernon.org/george-washington/the-revolutionary-war/african-americans-in-the-revolutionary-war/' }
+        ]
+      },
+
+      // ---- surrender-field ----
+      {
+        id: 'upside-down',
+        stageId: 'surrender-field',
+        title: 'What Did the Band Play?',
+        body: 'A favourite story says the British played "The World Turned Upside Down" as they surrendered on October 19, 1781. It first appeared in print in 1828, 47 years later, passed on second-hand by an officer who was in Europe at the time of the surrender. The surrender terms called only for drums beating a British or German march. No one knows exactly what was played.',
+        quiz: {
+          question: 'When did the "World Turned Upside Down" story first appear in print?',
+          options: ['On the day of the surrender', 'In 1828, decades later', 'In a letter from Cornwallis'],
+          answerIndex: 1
+        },
+        sources: [
+          { title: 'Mount Vernon, Colonial Music Institute: A March Allegedly Played at Yorktown', url: 'https://edit.mountvernon.org/library/digitalhistory/colonial-music-institute/essays/a-march-allegedly-played-at-yorktown' },
+          { title: 'Library of Congress, In the Muse: Hamilton Turns the World Upside Down', url: 'https://blogs.loc.gov/music/2015/10/hamilton-turns-the-world-upside-down/' },
+          { title: 'American Battlefield Trust: Revolutionary War Yorktown', url: 'https://battlefields.org/learn/articles/revolutionary-war-yorktown' }
+        ]
+      },
+      {
+        id: 'not-the-end',
+        stageId: 'surrender-field',
+        title: 'Not Quite the End',
+        body: 'About 8,000 British and German soldiers and sailors surrendered at Yorktown, roughly a third of Britain\'s forces in North America. Cornwallis, said to be sick, sent General Charles O\'Hara to lead them out. But the war did not stop at once. Britain still had about 26,000 troops in North America, the peace treaty took two more years, and the British left New York only in 1783.',
+        quiz: {
+          question: 'How long did it take to make peace after Yorktown?',
+          options: ['One week', 'Twenty years', 'About two years'],
+          answerIndex: 2
+        },
+        sources: [
+          { title: 'Encyclopedia of the American Revolution (Encyclopedia.com): Yorktown, Siege of', url: 'https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/yorktown-siege' },
+          { title: 'NPS Colonial NHP: Chronology of the Siege of Yorktown', url: 'https://www.nps.gov/york/learn/historyculture/siegetimeline.htm' },
+          { title: 'NPS Colonial NHP: History of the Siege', url: 'https://home.nps.gov/york/learn/historyculture/history-of-the-siege.htm' },
+          { title: 'American Battlefield Trust: Revolutionary War Yorktown', url: 'https://battlefields.org/learn/articles/revolutionary-war-yorktown' }
+        ]
+      }
+    ]
   }
 };
 if (typeof module !== 'undefined') module.exports = FP_CAMPAIGN_HISTORY;

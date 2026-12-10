@@ -2052,6 +2052,7 @@
     }
   }
   function treeT(ctx, cam, X, z, r, opts) {
+    if (X8T[opts.kind]) return X8T[opts.kind](ctx, cam, X, z, r, opts);
     var dz = cam.dz || 2.2, kind = opts.kind, b = cam.pt(X, z / dz, 0), R = r * cam.half * b[2], sd = Math.round((X * 37 + z * 101) * 10);
     var rr = rng(sd > 0 ? sd : -sd + 3), sh = cam.pt(X + LIGHT[0] * r * 2.2, (z + LIGHT[1] * r * 2.2) / dz, 0), i;
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -2142,13 +2143,13 @@
   }
   function streetT(ctx, x, y, w, opts, T) {
     var h = opts.h || w * 2, cam = opts.cam || streetCam(w, h, opts), sc = opts.scroll || 0, far = opts.far || 30, snow = snowAt(T, opts);
-    var ds = devScaleOf(ctx), key = [T.id, snow ? 1 : 0, w, h, cam.hy, cam.vx, cam.half, cam.y0, cam.D, far, ds.toFixed(2)].join(',');
+    var ds = devScaleOf(ctx), key = [T.id, snow ? 1 : 0, w, h, cam.hy, cam.vx, cam.half, cam.y0, cam.D, far, ds.toFixed(2)].join(',') + (T.split != null ? ((opts.stage || 0) >= T.split ? 'b' : 'a') : '');
     var c = streetCacheT[key];
     if (!c) {
       if (streetCacheN > 12) { streetCacheT = {}; streetCacheN = 0; }
       c = document.createElement('canvas'); c.width = Math.ceil(w * ds); c.height = Math.ceil(h * ds);
       var g = c.getContext('2d'); g.scale(ds, ds);
-      streetStatic(g, w, h, cam, far, T, snow);
+      streetStatic(g, w, h, cam, far, T, snow, opts.stage || 0);
       streetCacheT[key] = c; streetCacheN++;
     }
     ctx.save(); ctx.translate(x, y);
@@ -2165,7 +2166,8 @@
     for (i = 0; i <= n; i++) { var xx = i / n * w; if (i) { var xm = (i - 0.5) / n * w; ctx.quadraticCurveTo(xm, pts[i - 1] - amp * 0.15, xx, pts[i]); } else ctx.lineTo(0, pts[0]); }
     ctx.lineTo(w, base); ctx.closePath(); FS(ctx, fill, edge, lw);
   }
-  function streetStatic(ctx, w, h, cam, far, T, snow) {
+  function streetStatic(ctx, w, h, cam, far, T, snow, stage) {
+    if (X8[T.id]) return X8[T.id].stat(ctx, w, h, cam, far, T, stage);
     var r = rng(T.id.length * 31 + 7), i, a, b, hy = cam.hy;
     ctx.lineCap = 'round';
     // sky
@@ -2246,6 +2248,7 @@
     ctx.strokeStyle = snow ? 'rgba(43,33,24,0.45)' : 'rgba(43,33,24,0.75)'; ctx.lineWidth = 1.2; ctx.stroke();
   }
   function streetLive(ctx, w, h, cam, sc, T, snow, opts) {
+    if (X8[T.id]) return X8[T.id].live(ctx, w, h, cam, sc, T, opts.stage || 0);
     var i, p, q, d, xw, step, i0;
     ctx.lineCap = 'round';
     if (snow) {
@@ -2328,7 +2331,8 @@
   }
 
   // ---------- the town (or forest) along a themed street, rendered once per street ----------
-  function planT(T, seed, endZ, snow) {
+  function planT(T, seed, endZ, snow, stage) {
+    if (X8[T.id]) return X8[T.id].plan(T, seed, endZ, stage || 0, rng(seed * 7919 + 13 + T.id.length * 101));
     var r = rng(seed * 7919 + 13 + T.id.length * 101), items = [], kinds = T.kinds, sd, z, k, last, h, o, gap;
     function add(it) { items.push(it); }
     if (T.id === 'saratoga') {
@@ -2409,19 +2413,20 @@
       hall(ctx, cam, { z0: endZ + 1.5, h: 1.55 });
     } else {
       var snow = snowAt(T, o);
-      items = planT(T, seed, endZ, snow);
+      items = planT(T, seed, endZ, snow, o.stage);
       var zw = endZ + 1.5;
       if (T.id === 'boston') for (i = 0; i < items.length; i++) if (items[i].t === 'house' && items[i].z < endZ + 1) zw = Math.max(zw, items[i].z);
-      endPiece(ctx, cam, { z0: zw, endZ: endZ, snow: snow, seed: seed }, T);
+      endPiece(ctx, cam, { z0: zw, endZ: endZ, snow: snow, seed: seed, stage: o.stage }, T);
     }
     for (i = 0; i < items.length; i++) if (items[i].t === 'house' && items[i].z < endZ + 1) houseShadow(ctx, cam, items[i].o);
     items.sort(function (a, b) { return b.z - a.z; });
     for (i = 0; i < items.length; i++) {
       it = items[i];
-      if (it.z > endZ + (T && T.id === 'saratoga' ? 1.6 : 1)) continue;
+      if (it.z > endZ + (T && T.cull ? T.cull : T && T.id === 'saratoga' ? 1.6 : 1)) continue;
       if (it.t === 'house') house(ctx, cam, it.o);
       else if (it.t === 'fence') fence(ctx, cam, it.sd, it.x, it.zA, it.zB, it.kind ? { kind: it.kind, snow: T && snowAt(T, o) } : undefined);
       else if (it.t === 'lantern') lanternPost(ctx, cam, it.X, it.z);
+      else if (it.t === 'fn') it.draw(ctx, cam);
       else tree(ctx, cam, it.X, it.z, it.r, it.kind ? { kind: it.kind, snow: T && snowAt(T, o), crownH: it.crownH } : undefined);
     }
     return items.length;
@@ -2441,7 +2446,8 @@
     }
     ctx.strokeStyle = 'rgba(43,33,24,' + alpha + ')'; ctx.lineWidth = 0.7; ctx.stroke();
   }
-  function ship(ctx, cam, X, Z, Lh, dir) {
+  function ship(ctx, cam, X, Z, Lh, dir, so) {
+    so = so || {};
     var dz = cam.dz || 2.2, S = Solid(ctx, cam, 1), s = cam.s(Z / dz), u = cam.half * s, lw = Math.max(0.6, u * 0.03);
     var x0 = X - Lh / 2, x1 = X + Lh / 2, bow = dir > 0 ? x1 : x0, stern = dir > 0 ? x0 : x1, k = dir;
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -2469,7 +2475,8 @@
       if (m === 2) { ctx.beginPath(); S.seg([mx, Z, mh * 0.4], [mx - k * Lh * 0.28, Z, mh * 0.3]); S.seg([mx, Z, mh * 0.55], [mx - k * Lh * 0.26, Z, mh * 0.5]); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(0.7, lw); ctx.stroke(); }
       // a long plain pennant from the truck, streaming downwind
       var pt = S.p(mx, Z, mh), pl = (m === 1 ? 0.75 : 0.4) * u;
-      P(ctx, [pt[0], pt[1], pt[0] + pl, pt[1] + pl * 0.06, pt[0], pt[1] + Math.max(1.2, u * 0.05)]); ctx.fillStyle = C.red; ctx.fill();
+      P(ctx, [pt[0], pt[1], pt[0] + pl, pt[1] + pl * 0.06, pt[0], pt[1] + Math.max(1.2, u * 0.05)]); ctx.fillStyle = so.pen || C.red; ctx.fill();
+      if (so.pen) { ctx.strokeStyle = 'rgba(43,33,24,0.6)'; ctx.lineWidth = Math.max(0.4, lw * 0.4); ctx.stroke(); }
     }
     // hull: dark sides with an ochre strake and a row of ports, raised stern
     var hull = [[stern, Z, 0.62], [stern + k * Lh * 0.18, Z, 0.5], [bow - k * Lh * 0.1, Z, 0.42], [bow + k * 0.06, Z, 0.52], [bow - k * Lh * 0.06, Z, 0.0], [stern + k * Lh * 0.06, Z, 0.0]];
@@ -2477,6 +2484,9 @@
     S.poly([[stern + k * Lh * 0.04, Z, 0.36], [bow - k * Lh * 0.04, Z, 0.3], [bow - k * Lh * 0.05, Z, 0.22], [stern + k * Lh * 0.05, Z, 0.27]]); ctx.fillStyle = C.ochre; ctx.fill();
     ctx.fillStyle = C.ink;
     for (var g = 0; g < 7; g++) { var gx = stern + k * Lh * (0.14 + g * 0.11); S.poly([[gx, Z, 0.32 - g * 0.008], [gx + k * 0.06, Z, 0.32 - g * 0.008], [gx + k * 0.06, Z, 0.26 - g * 0.008], [gx, Z, 0.26 - g * 0.008]]); ctx.fill(); }
+    if (so.decks === 2) { S.poly([[stern + k * Lh * 0.06, Z, 0.19], [bow - k * Lh * 0.08, Z, 0.15], [bow - k * Lh * 0.08, Z, 0.12], [stern + k * Lh * 0.06, Z, 0.16]]); ctx.fillStyle = C.ochre; ctx.fill(); ctx.fillStyle = C.ink;
+      for (g = 0; g < 7; g++) { gx = stern + k * Lh * (0.15 + g * 0.11); S.poly([[gx, Z, 0.15 - g * 0.007], [gx + k * 0.06, Z, 0.15 - g * 0.007], [gx + k * 0.06, Z, 0.1 - g * 0.007], [gx, Z, 0.1 - g * 0.007]]); ctx.fill(); } }
+    if (so.ensign) { var ea = S.p(stern - k * 0.02, Z, 0.95), eu = 0.34 * u; ctx.beginPath(); ctx.moveTo(ea[0], ea[1] + eu * 0.9); ctx.lineTo(ea[0], ea[1] - eu * 0.15); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(0.6, lw); ctx.stroke(); ctx.beginPath(); ctx.rect(ea[0] - k * eu * 0.95, ea[1] - eu * 0.12, k * eu * 0.95, eu * 0.6); ctx.fillStyle = so.pen || '#F4F0E4'; ctx.fill(); ctx.strokeStyle = 'rgba(43,33,24,0.75)'; ctx.lineWidth = Math.max(0.4, lw * 0.5); ctx.stroke(); }
     ctx.beginPath(); S.seg([stern, Z, 0.02], [bow, Z, 0.02]); ctx.strokeStyle = 'rgba(241,230,207,0.8)'; ctx.lineWidth = Math.max(0.6, lw); ctx.stroke();
     ctx.restore();
   }
@@ -2531,6 +2541,7 @@
   }
   function endPiece(ctx, cam, o, T) {
     var dz = cam.dz || 2.2, z0 = o.z0 || 11, r = rng((o.seed || 1) * 31 + 5), i;
+    if (X8[T.id]) { ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; X8[T.id].end(ctx, cam, z0, o.stage || 0, T, r); ctx.restore(); return; }
     ctx.save(); ctx.lineCap = 'round';
     if (T.id === 'boston') {
       // the harbour at the end of the street: water, ships at anchor, the steeple on the left, the wharf edge
@@ -2665,6 +2676,7 @@
     var mw = x1 - x0, cx = side < 0 ? x1 - mw * 0.55 : x0 + mw * 0.55, y, s = Math.min(16, mw * 0.8);
     if (mw < 6) return;
     ctx.save(); ctx.beginPath(); ctx.rect(x0 - 40, 0, mw + 40, h); ctx.clip(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (X8[T.id]) { X8[T.id].props(ctx, x0, x1, h, side, r, cx, s, mw); ctx.restore(); return; }
     if (T.id === 'saratoga') {
       // a worm fence down the edge, with a stump now and then
       var zx = [side < 0 ? x1 - 3 : x0 + 3, side < 0 ? x0 + 1 : x1 - 1];
@@ -3169,6 +3181,898 @@
     ctx.restore();
   }
 
+  //X8-BEGIN
+  // ======================================================================
+  // CAMPAIGN THEMES, tier 2 and the end (v8): stonypoint (night), marion (swamp), cowpens (pine woods),
+  // yorktown (siege lines). Same calls as v7: town / street / paper / field / hall with { theme, stage }.
+  // Each theme is one record in X8: stat (cached street layer), live (scrolling marks), plan (scenery),
+  // end (the piece that closes the street), props (battle-field edges). See ART-DIRECTION.md, "Campaign themes (v8)".
+  // ======================================================================
+  var NT = { sky: '#2C3444', far: '#222937', water: '#3A4456', waterLt: '#5B6780', ground: '#566070', groundLt: '#6E7887',
+    bank: '#7B8492', road: '#CDD0C7', roadDk: '#B4B8B1', rock: '#666E7B', rockDk: '#434955', rockLt: '#A5ACB6', earth: '#5D5A55',
+    earthLt: '#7A766E', log: '#574838', logLt: '#8A7964', moon: '#F1EEDF', rim: 'rgba(238,236,222,0.9)', glint: 'rgba(236,234,214,0.55)' };
+  var SW = { water: '#6F7B70', waterDk: '#5C685E', bank: '#B6BA9C', bark: '#7A6E5E', barkDk: '#5A5046', crown: '#5F6E52', crownLt: '#7F8C6C', moss: '#B9BCAA', fog: 'rgba(238,240,230,0.62)', palm: '#4F6B49', palmLt: '#7D9370' };
+  var PW = { needle: '#56704A', needleDk: '#3E5636', bark: '#8A6A4C', barkDk: '#5E4632', grass: 'rgba(150,120,50,0.5)', clay: '#D6B999', hill: '#E6DCBC' };
+  var YK = { earth: '#CDB88C', earthDk: '#A8946A', wicker: '#9A7C4E', wickerDk: '#6E5634', canvas: '#F2EADA', canvasDk: '#C9BEA6', ditch: '#7E6C50', haze: 'rgba(244,238,224,0.55)' };
+  THEMES.stonypoint = { id: 'stonypoint', name: 'Stony Point', years: '1779', paper: '#BFC4C9', ground: NT.ground, road: NT.road, verge: NT.bank, night: true, split: 3, cull: 1.4,
+    tree: 'cedar', fence: null, field: 'rgba(246,245,234,0.55)' };
+  THEMES.marion = { id: 'marion', name: 'Marion', years: '1780-81', paper: '#DFE1D2', ground: SW.water, road: '#DDD1AB', verge: SW.bank, cull: 1.6,
+    tree: 'cypress', fence: null, field: 'rgba(70,90,70,0.07)' };
+  THEMES.cowpens = { id: 'cowpens', name: 'Cowpens', years: '1781', paper: '#F4EBD8', ground: '#EAE0C5', road: PW.clay, verge: '#E3D8B6', cull: 1.8,
+    tree: 'longleaf', fence: 'rail', field: 'rgba(122,85,18,0.06)' };
+  THEMES.yorktown = { id: 'yorktown', name: 'Yorktown', years: '1781', paper: '#EFE3C9', ground: '#E3D4B0', road: '#D7C59E', verge: '#DCCFA8', cull: 1.2,
+    tree: 'autumn', fence: null, field: 'rgba(110,90,60,0.08)' };
+
+  function wp(cam, X, z, h) { return cam.pt(X, z / (cam.dz || 2.2), h || 0); }
+  function wseg(ctx, cam, a, b) { var p = wp(cam, a[0], a[1], a[2]), q = wp(cam, b[0], b[1], b[2]); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
+  function wpoly(ctx, cam, a) { ctx.beginPath(); for (var i = 0; i < a.length; i++) { var q = wp(cam, a[i][0], a[i][1], a[i][2]); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); } ctx.closePath(); }
+  function strokesH(ctx, w, y0, y1, n, r, col, lw, pw) {
+    ctx.beginPath();
+    for (var i = 0; i < n; i++) { var y = y1 - Math.pow(r(), pw || 1) * (y1 - y0), x = r() * w, l = 10 + r() * 40; ctx.moveTo(x, y); ctx.lineTo(x + l, y); }
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke();
+  }
+  // the road and its verges: ground already filled; verge strips, the road, ruts, edges
+  function roadBase(ctx, cam, far, verge, road, ruts, edge) {
+    if (verge) { camPoly(ctx, cam, [[-1.62, -0.3], [-1.04, -0.3], [-1.04, far], [-1.62, far]]); ctx.fillStyle = verge; ctx.fill(); camPoly(ctx, cam, [[1.04, -0.3], [1.62, -0.3], [1.62, far], [1.04, far]]); ctx.fill(); }
+    camPoly(ctx, cam, [[-1.04, -0.3], [1.04, -0.3], [1.04, far], [-1.04, far]]); ctx.fillStyle = road; ctx.fill();
+    if (ruts) { ctx.fillStyle = ruts; var ru = [-0.5, -0.36, 0.36, 0.5]; for (var i = 0; i < 4; i++) { camPoly(ctx, cam, [[ru[i] - 0.03, -0.3], [ru[i] + 0.03, -0.3], [ru[i] + 0.03, far], [ru[i] - 0.03, far]]); ctx.fill(); } }
+    var a = cam.pt(-1.04, -0.3), b = cam.pt(-1.04, far); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+    a = cam.pt(1.04, -0.3); b = cam.pt(1.04, far); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+    ctx.strokeStyle = edge || 'rgba(43,33,24,0.75)'; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  // short marks scattered over the ground and scrolling with the march (step in depth units)
+  function scatter(ctx, cam, sc, step, maxD, n0, xs, fn) {
+    var i0 = Math.floor(sc / step);
+    for (var i = i0; i < i0 + n0; i++) {
+      var d = i * step - sc; if (d < -0.3) continue; if (d > maxD) break;
+      var xw = xs(i); if (xw === null) continue;
+      var p = cam.pt(xw, d); fn(p, i, cam.half * p[2]);
+    }
+  }
+  // a rock: a lumpy dome standing on the ground, the moon-side facet lit, a crack, a hatched shadow
+  function boulder(ctx, cam, X, z, r, pal, seed) {
+    var b = wp(cam, X, z, 0), R = r * cam.half * b[2]; if (R < 0.7) return;
+    var rr = rng(seed), pts = [b[0] - R * 1.2, b[1] + R * 0.12], i, n = 7, top = [];
+    for (i = 1; i < n; i++) { var a = Math.PI + i / n * Math.PI, q = R * (0.8 + rr() * 0.3); top.push(b[0] + Math.cos(a) * q * 1.15, b[1] + Math.sin(a) * q * (0.85 + rr() * 0.2)); }
+    pts = pts.concat(top, [b[0] + R * 1.2, b[1] + R * 0.12, b[0] + R * 0.3, b[1] + R * 0.26, b[0] - R * 0.5, b[1] + R * 0.24]);
+    if (!pal.noShadow) hShadow(ctx, b[0] + R * 0.9, b[1] + R * 0.18, R * 0.9, R * 0.22, 1.2);
+    P(ctx, pts); FS(ctx, pal.mid, C.ink, Math.max(0.6, R * 0.07));
+    P(ctx, [pts[0], pts[1], top[0], top[1], top[2], top[3], top[4], top[5], b[0] - R * 0.05, b[1] - R * 0.15, b[0] - R * 0.45, b[1] + R * 0.12]); ctx.fillStyle = pal.lt; ctx.fill();
+    if (R > 3) { ctx.beginPath(); ctx.moveTo(b[0] + R * 0.2, b[1] - R * 0.6); ctx.lineTo(b[0] + R * 0.35, b[1] - R * 0.15); ctx.lineTo(b[0] + R * 0.25, b[1] + R * 0.15); ctx.strokeStyle = 'rgba(20,16,12,0.6)'; ctx.lineWidth = Math.max(0.5, R * 0.05); ctx.stroke(); }
+    P(ctx, pts); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(0.6, R * 0.07); ctx.stroke();
+  }
+  // abatis: felled trees, butts away from the road, their sharpened branches pointing at the attackers (the viewer)
+  function abatis(ctx, cam, sd, x, zA, zB, seed, pale) {
+    var rr = rng(seed), z, u, lw, k, j;
+    ctx.save(); ctx.lineCap = 'round';
+    var trees = [];
+    for (z = zB; z >= zA; z -= 0.5 + rr() * 0.25) trees.push(z);
+    for (var t = 0; t < trees.length; t++) {
+      z = trees[t];
+      var b0 = [sd * (x + 0.38 + rr() * 0.1), z + 0.3, 0.05], b1 = [sd * (x - 0.05), z - 0.12, 0.16];
+      u = cam.half * cam.s(z / (cam.dz || 2.2)); lw = Math.max(1, 0.06 * u);
+      var br = [], tips = [];
+      for (k = 0; k < 6; k++) {
+        var f = 0.3 + k * 0.14, p = [b0[0] + (b1[0] - b0[0]) * f, b0[1] + (b1[1] - b0[1]) * f, b0[2] + (b1[2] - b0[2]) * f];
+        var e = [p[0] - sd * (rr() * 0.22 - 0.05), p[1] - 0.3 - rr() * 0.18, p[2] + 0.1 + rr() * 0.25];
+        br.push([p, e]);
+        for (j = 0; j < 2; j++) { var m = [p[0] + (e[0] - p[0]) * 0.55, p[1] + (e[1] - p[1]) * 0.55, p[2] + (e[2] - p[2]) * 0.55], e2 = [m[0] + (j ? 1 : -1) * 0.1, m[1] - 0.16, m[2] + (j ? 0.14 : -0.02)]; br.push([m, e2]); tips.push([m, e2]); }
+        tips.push([p, e]);
+      }
+      ctx.beginPath(); wseg(ctx, cam, b0, b1); ctx.strokeStyle = C.ink; ctx.lineWidth = lw * 1.6; ctx.stroke();
+      ctx.beginPath(); wseg(ctx, cam, b0, b1); ctx.strokeStyle = NT.logLt; ctx.lineWidth = lw * 0.6; ctx.stroke();
+      ctx.beginPath(); for (k = 0; k < br.length; k++) wseg(ctx, cam, br[k][0], br[k][1]); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(0.8, lw * 0.55); ctx.stroke();
+      // the sharpened, peeled points: pale
+      ctx.beginPath();
+      for (k = 0; k < tips.length; k++) { var A = tips[k][0], B = tips[k][1]; wseg(ctx, cam, [A[0] + (B[0] - A[0]) * 0.7, A[1] + (B[1] - A[1]) * 0.7, A[2] + (B[2] - A[2]) * 0.7], B); }
+      ctx.strokeStyle = pale || '#E8E2CF'; ctx.lineWidth = Math.max(0.6, lw * 0.35); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // a stunted cedar on the rocks: a narrow dark column, moonlit on its left edge
+  function cedar(ctx, cam, X, z, r, opts) {
+    var b = wp(cam, X, z, 0), R = r * cam.half * b[2], t = wp(cam, X, z, r * 3.2), rr = rng(Math.round(Math.abs(X * 91 + z * 37) * 10) + 1);
+    if (R < 0.5) return;
+    ctx.save(); ctx.lineJoin = 'round';
+    L(ctx, b[0], b[1], b[0], b[1] - R * 0.6, C.ink, Math.max(1, R * 0.18));
+    var pts = [], n = 9, i;
+    for (i = 0; i <= n; i++) { var f = i / n, y = b[1] - R * 0.4 + (t[1] - b[1] + R * 0.4) * f, wv = R * 0.55 * (1 - f * 0.85) * (0.8 + rr() * 0.4); pts.push([b[0] - wv, y]); }
+    var rgt = [];
+    for (i = n; i >= 0; i--) { var f2 = i / n, y2 = b[1] - R * 0.4 + (t[1] - b[1] + R * 0.4) * f2, wv2 = R * 0.55 * (1 - f2 * 0.85) * (0.8 + rr() * 0.4); rgt.push([b[0] + wv2, y2]); }
+    var all = pts.concat(rgt), flat = [];
+    for (i = 0; i < all.length; i++) flat.push(all[i][0], all[i][1]);
+    P(ctx, flat); FS(ctx, opts && opts.day ? C.green : '#2E3A33', C.ink, Math.max(0.7, R * 0.05));
+    ctx.beginPath(); for (i = 1; i < pts.length; i++) { ctx.moveTo(pts[i - 1][0] + 0.5, pts[i - 1][1]); ctx.lineTo(pts[i][0] + 0.5, pts[i][1]); }
+    ctx.strokeStyle = opts && opts.day ? 'rgba(241,230,207,0.4)' : NT.rim; ctx.lineWidth = Math.max(0.6, R * 0.06); ctx.stroke();
+    ctx.restore();
+  }
+  // bald cypress standing in black water: a flared, buttressed trunk, knees round its foot, a flat-topped tiered crown hung with moss
+  function cypress(ctx, cam, X, z, r, opts) {
+    var b = wp(cam, X, z, 0), u = cam.half * b[2], R = r * u, sd = Math.round(Math.abs(X * 53 + z * 71) * 10) + 3, rr = rng(sd), i, k;
+    if (R < 0.6) return;
+    var hgt = r * (opts.hgt || 5.4) * (0.85 + rr() * 0.3), t = wp(cam, X, z, hgt), lw = Math.max(0.7, R * 0.05);
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // reflection lines on the water at the foot
+    ctx.beginPath(); for (i = 0; i < 3; i++) { var yy = b[1] + R * (0.15 + i * 0.18), hw = R * (1.3 - i * 0.25); ctx.moveTo(b[0] - hw, yy); ctx.lineTo(b[0] + hw, yy); }
+    ctx.strokeStyle = 'rgba(236,238,228,0.55)'; ctx.lineWidth = Math.max(0.5, R * 0.04); ctx.stroke();
+    // knees: small rounded cones about the foot (in world, so they sit on the water)
+    for (k = 0; k < 4; k++) {
+      var kx = X + (rr() - 0.5) * r * 3.2, kz = z - r * (0.2 + rr() * 1.2), kb = wp(cam, kx, kz, 0), kr = r * 0.16 * cam.half * kb[2], kh = kr * (1.8 + rr());
+      if (kr < 0.5) continue;
+      ctx.beginPath(); ctx.moveTo(kb[0] - kr, kb[1]); ctx.quadraticCurveTo(kb[0] - kr * 0.3, kb[1] - kh, kb[0] + kr * 0.1, kb[1] - kh); ctx.quadraticCurveTo(kb[0] + kr * 0.4, kb[1] - kh * 0.4, kb[0] + kr, kb[1]); ctx.closePath();
+      FS(ctx, SW.bark, C.ink, Math.max(0.5, kr * 0.15));
+    }
+    // the trunk: wide buttress flaring into the water, straight above
+    var tw = R * 0.2, fl = R * 1.0;
+    ctx.beginPath(); ctx.moveTo(b[0] - fl, b[1]); ctx.quadraticCurveTo(b[0] - tw * 1.2, b[1] - R * 0.25, b[0] - tw, b[1] - R * 1.4); ctx.lineTo(t[0] - tw * 0.5, t[1]);
+    ctx.lineTo(t[0] + tw * 0.5, t[1]); ctx.lineTo(b[0] + tw, b[1] - R * 1.4); ctx.quadraticCurveTo(b[0] + tw * 1.2, b[1] - R * 0.25, b[0] + fl * 0.9, b[1]); ctx.closePath();
+    FS(ctx, SW.bark, C.ink, lw);
+    ctx.save(); ctx.clip(); hatchPath(ctx, b[0], t[1], b[0] + fl, b[1], Math.max(1.6, R * 0.1), 0.45, Math.max(0.5, R * 0.035)); ctx.restore();
+    ctx.beginPath(); ctx.moveTo(b[0] - fl * 0.4, b[1]); ctx.quadraticCurveTo(b[0] - tw * 0.4, b[1] - R * 0.5, b[0] - tw * 0.3, b[1] - R * 1.6); ctx.strokeStyle = 'rgba(43,33,24,0.5)'; ctx.lineWidth = Math.max(0.5, lw * 0.6); ctx.stroke();
+    // the crown: three or four flat tiers near the top, with limbs out to them
+    var tiers = 3 + (rr() < 0.4 ? 1 : 0), H0 = hgt * 0.58;
+    for (k = 0; k < tiers; k++) {
+      var th = H0 + (hgt - H0) * (k / (tiers - 0.6)), off = (k % 2 ? 1 : -1) * r * (0.3 + rr() * 0.5), c = wp(cam, X + off, z, th), cw = R * (1.5 - k * 0.22) * (0.8 + rr() * 0.4), ch = R * (0.42 + rr() * 0.16);
+      var tp = wp(cam, X, z, th - r * 0.2); L(ctx, tp[0], tp[1], c[0], c[1] + ch * 0.3, C.ink, Math.max(0.7, R * 0.07));
+      ctx.beginPath();
+      for (i = 0; i <= 18; i++) { var a = i / 18 * TAU, q = (i % 2 ? 0.82 : 1) * (1 + 0.1 * Math.sin(a * 3 + sd)); ctx.lineTo(c[0] + Math.cos(a) * cw * q, c[1] + Math.min(0.55, Math.sin(a)) * ch * q); }
+      ctx.closePath(); FS(ctx, k === tiers - 1 ? SW.crownLt : SW.crown, C.ink, lw);
+      ctx.save(); ctx.clip(); hatchPath(ctx, c[0] - cw * 0.1, c[1] - ch, c[0] + cw * 1.2, c[1] + ch, Math.max(1.6, R * 0.12), 0.35, Math.max(0.5, R * 0.03)); ctx.restore();
+      // Spanish moss: grey strands hanging from the tier's underside
+      ctx.beginPath();
+      var nm = R > 10 ? 4 : 3;
+      for (i = 0; i < nm; i++) { var mx = c[0] - cw * 0.8 + (i + rr() * 0.6) / nm * cw * 1.6, my = c[1] + ch * 0.35, ml = R * (0.35 + rr() * 0.55); ctx.moveTo(mx, my); ctx.quadraticCurveTo(mx + R * 0.08, my + ml * 0.5, mx - R * 0.04, my + ml); }
+      ctx.strokeStyle = SW.moss; ctx.lineWidth = Math.max(0.7, R * 0.07); ctx.stroke();
+      ctx.strokeStyle = 'rgba(43,33,24,0.35)'; ctx.lineWidth = Math.max(0.4, R * 0.02); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // palmetto: a fan of stiff spiky fronds; opts.tall = a cabbage palm on a slim trunk, else a low clump on the ground
+  function fan(ctx, fx, fy, q, a0, a1, n, fill, lw) {
+    ctx.beginPath(); ctx.moveTo(fx, fy);
+    for (var i = 0; i <= n; i++) { var a = a0 + (a1 - a0) * i / n, qq = q * (i % 2 ? 0.72 : 1); ctx.lineTo(fx + Math.cos(a) * qq, fy + Math.sin(a) * qq); }
+    ctx.closePath(); FS(ctx, fill, C.ink, lw);
+    ctx.beginPath(); for (i = 0; i <= n; i += 2) { var a2 = a0 + (a1 - a0) * i / n; ctx.moveTo(fx, fy); ctx.lineTo(fx + Math.cos(a2) * q * 0.85, fy + Math.sin(a2) * q * 0.85); }
+    ctx.strokeStyle = 'rgba(43,33,24,0.55)'; ctx.lineWidth = Math.max(0.4, lw * 0.6); ctx.stroke();
+  }
+  function palmetto(ctx, cam, X, z, r, opts) {
+    var b = wp(cam, X, z, 0), R = r * cam.half * b[2], rr = rng(Math.round(Math.abs(X * 77 + z * 29) * 10) + 5), lw = Math.max(0.6, R * 0.05), i;
+    if (R < 0.6) return;
+    ctx.save(); ctx.lineJoin = 'round';
+    if (opts.tall) {
+      var t = wp(cam, X + r * 0.3, z, r * 4.2);
+      ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.quadraticCurveTo(b[0] - R * 0.1, (b[1] + t[1]) / 2, t[0], t[1]); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(1.2, R * 0.2); ctx.stroke();
+      ctx.strokeStyle = SW.bark; ctx.lineWidth = Math.max(0.6, R * 0.12); ctx.stroke();
+      ctx.beginPath(); for (i = 1; i < 8; i++) { var f = i / 8, yy = b[1] + (t[1] - b[1]) * f, xx = b[0] + (t[0] - b[0]) * f * f; ctx.moveTo(xx - R * 0.1, yy); ctx.lineTo(xx + R * 0.1, yy - R * 0.06); }
+      ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(0.4, R * 0.03); ctx.stroke();
+      var fr = [[-2.9, -0.35], [-2.3, 0.1], [-1.6, -0.3], [-0.9, 0.2], [-0.25, -0.2], [0.35, 0.15], [-1.25, 0.6]];
+      for (i = 0; i < fr.length; i++) {
+        var a = fr[i][0] + (rr() - 0.5) * 0.3, L0 = R * (1.4 + rr() * 0.4), ex = t[0] + Math.cos(a) * L0, ey = t[1] + Math.sin(a) * L0 + R * 0.3;
+        fan(ctx, ex, ey, R * 0.55, a - 1.0, a + 1.0, 9, i % 2 ? SW.palm : SW.palmLt, lw * 0.8);
+        L(ctx, t[0], t[1], ex, ey, C.ink, Math.max(0.5, R * 0.05));
+      }
+    } else {
+      var n = 3 + Math.floor(rr() * 2);
+      for (i = 0; i < n; i++) {
+        var ox = b[0] + (rr() - 0.5) * R * 1.6, a3 = -Math.PI / 2 + (rr() - 0.5) * 1.4;
+        fan(ctx, ox + Math.cos(a3) * R * 0.5, b[1] + Math.sin(a3) * R * 0.5, R * (0.6 + rr() * 0.35), a3 - 1.2, a3 + 1.2, 11, i % 2 ? SW.palm : SW.palmLt, lw);
+        L(ctx, ox, b[1], ox + Math.cos(a3) * R * 0.5, b[1] + Math.sin(a3) * R * 0.5, C.ink, Math.max(0.5, R * 0.05));
+      }
+    }
+    ctx.restore();
+  }
+  // longleaf pine: a tall straight trunk bare to the top, a few crooked limbs ending in bursts of long needles
+  function needleBurst(ctx, x, y, q, fill, lw) {
+    ctx.beginPath();
+    for (var i = 0; i <= 26; i++) { var a = i / 26 * TAU, qq = q * (i % 2 ? 0.8 : 1) * (1 + 0.12 * Math.sin(a * 2 + x)); ctx.lineTo(x + Math.cos(a) * qq * 1.25, y + Math.sin(a) * qq * 0.7); }
+    ctx.closePath(); FS(ctx, fill, C.ink, lw);
+    ctx.save(); ctx.clip(); hatchPath(ctx, x - q * 0.2, y - q, x + q * 1.4, y + q, Math.max(1.4, q * 0.22), 0.4, Math.max(0.4, lw * 0.6)); ctx.restore();
+  }
+  function longleaf(ctx, cam, X, z, r, opts) {
+    var b = wp(cam, X, z, 0), R = r * cam.half * b[2], rr = rng(Math.round(Math.abs(X * 61 + z * 43) * 10) + 9), i;
+    if (R < 0.5) return;
+    var hgt = r * (opts.hgt || 8) * (0.85 + rr() * 0.3), t = wp(cam, X + r * (rr() - 0.5) * 0.6, z, hgt), lw = Math.max(0.6, R * 0.05);
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // a long morning shadow, low sun on the left
+    if (!opts.noShadow) { ctx.save(); var sh0 = wp(cam, X + r * 0.2, z, 0), sh1 = wp(cam, X + r * 6, z + r * 1.2, 0); ctx.beginPath(); ctx.moveTo(sh0[0], sh0[1] - R * 0.1); ctx.lineTo(sh1[0], sh1[1] - R * 0.06); ctx.lineTo(sh1[0], sh1[1] + R * 0.06); ctx.lineTo(sh0[0], sh0[1] + R * 0.12); ctx.closePath(); hatchPath(ctx, sh0[0], sh1[1] - R * 0.3, sh1[0], sh0[1] + R * 0.3, 2, 0.4, 0.7); ctx.restore(); }
+    ctx.beginPath(); ctx.moveTo(b[0] - R * 0.17, b[1]); ctx.lineTo(t[0] - R * 0.07, t[1]); ctx.lineTo(t[0] + R * 0.07, t[1]); ctx.lineTo(b[0] + R * 0.17, b[1]); ctx.closePath();
+    FS(ctx, PW.bark, C.ink, lw);
+    if (R > 6) { ctx.beginPath(); for (i = 1; i < 10; i++) { var f = i / 10, yy = b[1] + (t[1] - b[1]) * f, xx = b[0] + (t[0] - b[0]) * f, hw = R * (0.17 - 0.1 * f); ctx.moveTo(xx - hw * 0.2, yy); ctx.lineTo(xx + hw, yy - R * 0.05); } ctx.strokeStyle = 'rgba(43,33,24,0.45)'; ctx.lineWidth = Math.max(0.4, R * 0.025); ctx.stroke(); }
+    var nb = 5 + Math.floor(rr() * 3), tufts = [];
+    for (i = 0; i < nb; i++) {
+      var f2 = 0.72 + 0.28 * i / nb, sx = b[0] + (t[0] - b[0]) * f2, sy = b[1] + (t[1] - b[1]) * f2, side = i % 2 ? 1 : -1, len = R * (0.7 + rr() * 0.9) * (1.1 - f2 * 0.5);
+      var ex = sx + side * len, ey = sy - len * (0.15 + rr() * 0.4);
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx + side * len * 0.5, sy + R * 0.1, ex, ey); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(0.6, R * 0.07); ctx.stroke();
+      tufts.push([ex, ey]);
+    }
+    tufts.push([t[0], t[1] - R * 0.2]);
+    for (i = 0; i < tufts.length; i++) needleBurst(ctx, tufts[i][0], tufts[i][1], R * (0.55 + rr() * 0.2), i % 3 ? PW.needle : PW.needleDk, lw);
+    ctx.restore();
+  }
+  var X8T = { cedar: cedar, cypress: cypress, palmetto: palmetto, longleaf: longleaf };
+  // a split-rail cattle pen: four straight sides of stacked rails between doubled posts (in world, far side first)
+  function pen(ctx, cam, x0, x1, z0, z1, snowy) {
+    var sides = [[[x0, z1], [x1, z1]], [[x0, z0], [x0, z1]], [[x1, z0], [x1, z1]], [[x0, z0], [x1, z0]]], hs = [0.09, 0.19, 0.29], k, j;
+    ctx.save(); ctx.lineCap = 'round';
+    for (k = 0; k < sides.length; k++) {
+      var A = sides[k][0], B = sides[k][1], zm = (A[1] + B[1]) / 2, s = cam.s(zm / (cam.dz || 2.2)), lw = Math.max(0.7, 3 * s);
+      ctx.beginPath(); for (j = 0; j < hs.length; j++) wseg(ctx, cam, [A[0], A[1], hs[j]], [B[0], B[1], hs[j]]);
+      ctx.strokeStyle = C.ink; ctx.lineWidth = lw; ctx.stroke();
+      ctx.beginPath(); for (j = 0; j < hs.length; j++) wseg(ctx, cam, [A[0], A[1], hs[j] + 0.01], [B[0], B[1], hs[j] + 0.01]);
+      ctx.strokeStyle = '#B99A6A'; ctx.lineWidth = Math.max(0.4, lw * 0.4); ctx.stroke();
+      var n = Math.max(1, Math.round(Math.hypot(B[0] - A[0], B[1] - A[1]) / 0.7));
+      ctx.beginPath(); for (j = 0; j <= n; j++) { var px = A[0] + (B[0] - A[0]) * j / n, pz = A[1] + (B[1] - A[1]) * j / n; wseg(ctx, cam, [px, pz, 0], [px, pz, 0.36]); }
+      ctx.strokeStyle = C.ink; ctx.lineWidth = lw * 1.1; ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // a gabion: a wicker basket of earth standing on end (world x, z, base height)
+  function gabion(ctx, cam, X, z, h0, rad, hgt) {
+    var a = wp(cam, X - rad, z, h0), b = wp(cam, X + rad, z, h0 + hgt), w = b[0] - a[0], hh = a[1] - b[1], lw = Math.max(0.5, w * 0.07);
+    if (w < 0.8) return;
+    ctx.fillStyle = YK.wicker; ctx.fillRect(a[0], b[1], w, hh);
+    ctx.beginPath(); for (var i = 1; i < 4; i++) { var y = b[1] + hh * i / 4; ctx.moveTo(a[0], y); ctx.lineTo(b[0], y); }
+    ctx.strokeStyle = 'rgba(43,33,24,0.55)'; ctx.lineWidth = Math.max(0.4, lw * 0.6); ctx.stroke();
+    ctx.beginPath(); ctx.rect(b[0] - w * 0.35, b[1], w * 0.35, hh); ctx.save(); ctx.clip(); hatchPath(ctx, b[0] - w * 0.35, b[1], b[0], b[1] + hh, Math.max(1.2, w * 0.18), 0.4, 0.5); ctx.restore();
+    ctx.strokeStyle = C.ink; ctx.lineWidth = lw; ctx.strokeRect(a[0], b[1], w, hh);
+    E(ctx, (a[0] + b[0]) / 2, b[1], w / 2, Math.max(0.6, w * 0.18)); FS(ctx, YK.earthDk, C.ink, lw * 0.8);
+  }
+  // a siege battery, seen from the rear: the earth parapet's inner slope, gabions along the crest, guns at the embrasures
+  function battery(ctx, cam, xA, xB, zb, guns) {
+    var S = Solid(ctx, cam, 1), u = cam.half * cam.s(zb / (cam.dz || 2.2)), lw = Math.max(0.6, u * 0.012), i, H = 0.55, Dp = 0.5;
+    var gx = [];
+    for (i = 0; i < guns; i++) gx.push(xA + (xB - xA) * (i + 0.5) / guns);
+    // the far (outer) slope top, then the inner slope facing us, cut by the embrasures
+    S.face([[xA, zb + Dp, H], [xB, zb + Dp, H], [xB, zb + Dp + 0.5, 0.3], [xA, zb + Dp + 0.5, 0.3]], YK.earthDk, 1, lw);
+    var pts = [[xA - 0.1, zb, 0]];
+    for (i = 0; i < gx.length; i++) { pts.push([gx[i] - 0.22, zb + Dp, H], [gx[i] - 0.12, zb + Dp, H * 0.5], [gx[i] + 0.12, zb + Dp, H * 0.5], [gx[i] + 0.22, zb + Dp, H]); }
+    pts.splice(1, 0, [xA, zb + Dp, H]); pts.push([xB, zb + Dp, H], [xB + 0.1, zb, 0]);
+    S.face(pts, YK.earth, 0, lw);
+    ctx.save(); S.poly(pts); ctx.clip(); var q0 = S.p(xA, zb, 0), q1 = S.p(xB, zb + Dp, H); ctx.beginPath();
+    for (var yy = q1[1] + 3; yy < q0[1]; yy += Math.max(2.2, u * 0.03)) { ctx.moveTo(q0[0] - 4, yy); ctx.lineTo(q1[0] + 4, yy + 0.6); }
+    ctx.strokeStyle = 'rgba(43,33,24,0.18)'; ctx.lineWidth = Math.max(0.4, lw * 0.6); ctx.stroke(); ctx.restore();
+    // gabions along the crest, leaving the embrasures open
+    var gr = 0.075;
+    for (var x = xA + gr; x < xB - gr; x += gr * 2.1) { var open = false; for (i = 0; i < gx.length; i++) if (Math.abs(x - gx[i]) < 0.3) open = true; if (!open) gabion(ctx, cam, x, zb + Dp, H, gr, 0.2); }
+    // the guns, from behind: a dark barrel run up into the embrasure, two wheels, the trail on a plank platform
+    for (i = 0; i < gx.length; i++) {
+      var g0 = gx[i];
+      S.face([[g0 - 0.24, zb + 0.05, 0.01], [g0 + 0.24, zb + 0.05, 0.01], [g0 + 0.22, zb + Dp, 0.01], [g0 - 0.22, zb + Dp, 0.01]], YK.canvasDk, 0, lw * 0.7);
+      ctx.beginPath(); S.seg([g0, zb + 0.05, 0.02], [g0, zb + 0.3, 0.14]); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(1.2, u * 0.05); ctx.stroke();
+      for (var sd = -1; sd <= 1; sd += 2) { var wc = S.p(g0 + sd * 0.13, zb + 0.34, 0.13); E(ctx, wc[0], wc[1], Math.max(0.9, u * 0.022), Math.max(1.6, u * 0.13)); FS(ctx, C.charcoal, C.ink, Math.max(0.5, lw * 0.7)); }
+      ctx.beginPath(); S.seg([g0 - 0.12, zb + 0.34, 0.13], [g0 + 0.12, zb + 0.34, 0.13]); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(0.8, u * 0.02); ctx.stroke();
+      ctx.beginPath(); S.seg([g0, zb + 0.3, 0.2], [g0, zb + Dp + 0.08, H * 0.6]); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(2, u * 0.1); ctx.stroke(); ctx.strokeStyle = C.charcoal; ctx.lineWidth = Math.max(1.2, u * 0.07); ctx.stroke();
+      var cb = S.p(g0, zb + 0.3, 0.2); O(ctx, cb[0], cb[1], Math.max(0.9, u * 0.03)); FS(ctx, C.charcoal, C.ink, 0.6);
+    }
+  }
+  // a zigzag approach trench across the ground: a dark ditch with its spoil bank thrown up on the far (enemy) side
+  function trench(ctx, cam, pts) {
+    var i, W = 0.13;
+    for (i = 0; i + 1 < pts.length; i++) {
+      var A = pts[i], B = pts[i + 1];
+      // the spoil bank thrown up on the enemy (far) side, then the ditch itself, dark, cut into the ground
+      wpoly(ctx, cam, [[A[0] - W, A[1] + W, 0], [B[0] - W, B[1] + W, 0], [B[0], B[1] + W * 2.6, 0.07], [A[0], A[1] + W * 2.6, 0.07]]); ctx.fillStyle = YK.earth; ctx.fill();
+      ctx.beginPath(); wseg(ctx, cam, [A[0], A[1] + W * 2.6, 0.07], [B[0], B[1] + W * 2.6, 0.07]); ctx.strokeStyle = 'rgba(43,33,24,0.45)'; ctx.lineWidth = 0.8; ctx.stroke();
+      wpoly(ctx, cam, [[A[0] - W, A[1] - W, 0], [B[0] - W, B[1] - W, 0], [B[0] + W, B[1] + W, 0], [A[0] + W, A[1] + W, 0]]); ctx.fillStyle = YK.ditch; ctx.fill();
+    }
+  }
+  // a wedge (common) tent: canvas ridge running away from the road, front flap with its slit
+  function tent(ctx, cam, X, z, sd) {
+    var S = Solid(ctx, cam, 1), u = cam.half * cam.s(z / (cam.dz || 2.2)), lw = Math.max(0.5, u * 0.012), w = 0.24, hh = 0.36, D = 0.55;
+    S.face([[X + sd * w, z, 0], [X + sd * w, z + D, 0], [X, z + D, hh], [X, z, hh]], YK.canvasDk, 2, lw);
+    S.face([[X - w, z, 0], [X + w, z, 0], [X, z, hh]], YK.canvas, 0, lw);
+    ctx.beginPath(); S.seg([X, z, hh], [X + 0.03, z, 0]); ctx.strokeStyle = C.ink; ctx.lineWidth = lw; ctx.stroke();
+    ctx.beginPath(); S.seg([X, z, hh], [X, z, hh + 0.08]); ctx.stroke();
+  }
+  // a small house of the town, gable or side to us, with an end chimney (for distant Yorktown)
+  function farHouse(ctx, cam, X, z, w, H, R, kind) {
+    var S = Solid(ctx, cam, 1), u = cam.half * cam.s(z / (cam.dz || 2.2)), lw = Math.max(0.5, u * 0.012), D = 0.8;
+    var wall = kind === 'brick' ? C.brick : C.paper;
+    S.face([[X - w, z, H], [X + w, z, H], [X + w * 0.75, z + D * 0.5, H + R], [X - w * 0.75, z + D * 0.5, H + R]], C.shingleDk, 0, lw);
+    S.face([[X - w, z, 0], [X + w, z, 0], [X + w, z, H], [X - w, z, H]], wall, 0, lw);
+    ctx.fillStyle = C.ink; for (var i = -1; i <= 1; i++) { var q0 = S.p(X + i * w * 0.55 - 0.05, z, H * 0.35), q1 = S.p(X + i * w * 0.55 + 0.05, z, H * 0.7); ctx.fillRect(q0[0], q1[1], Math.max(0.6, q1[0] - q0[0]), q0[1] - q1[1]); }
+    S.face([[X + w * 0.8, z + 0.2, H], [X + w * 0.98, z + 0.2, H], [X + w * 0.98, z + 0.2, H + R + 0.22], [X + w * 0.8, z + 0.2, H + R + 0.22]], C.brickDk, 0, lw);
+  }
+
+  // ---------- STONY POINT: a night march across the marsh causeway, then up the rocks to the works ----------
+  function nightSky(ctx, w, hy, r, mx) {
+    ctx.fillStyle = NT.sky; ctx.fillRect(0, 0, w, hy);
+    strokesH(ctx, w, 0, hy - 6, 60, r, 'rgba(200,208,222,0.13)', 0.8, 0.8);
+    // stars: a few small crosses, brighter ones with a dot
+    ctx.beginPath(); var i;
+    for (i = 0; i < 22; i++) { var sx = r() * w, sy = 76 + r() * (hy - 100), ss = 0.8 + r() * 1.4; if (Math.abs(sx - mx) < 22 && sy < hy - 30) continue; ctx.moveTo(sx - ss, sy); ctx.lineTo(sx + ss, sy); ctx.moveTo(sx, sy - ss); ctx.lineTo(sx, sy + ss); }
+    ctx.strokeStyle = 'rgba(241,238,223,0.85)'; ctx.lineWidth = 0.7; ctx.stroke();
+    // the moon (late July 1779: a waning moon low in the sky), a halo of engraved rings
+    var my = hy - 34, mr = 9;
+    ctx.beginPath(); for (i = 0; i < 3; i++) { O(ctx, mx, my, mr + 4 + i * 3.5); } ctx.strokeStyle = 'rgba(241,238,223,0.12)'; ctx.lineWidth = 1.4; ctx.stroke();
+    O(ctx, mx, my, mr); FS(ctx, NT.moon, C.ink, 0.9);
+    ctx.beginPath(); ctx.arc(mx + mr * 0.55, my - mr * 0.1, mr * 0.95, Math.PI * 0.62, Math.PI * 1.38, true); ctx.arc(mx, my, mr, Math.PI * 1.45, Math.PI * 0.55); ctx.closePath();
+    ctx.save(); ctx.clip(); hatchRect(ctx, mx - mr, my - mr, mx + mr, my + mr, 1.4, 'rgba(43,33,24,0.45)', 0.6); ctx.restore();
+    return my;
+  }
+  function moonPath(ctx, x, y0, y1, r) {
+    ctx.beginPath();
+    for (var y = y0 + 1; y < y1; y += 1.6) { var f = (y - y0) / Math.max(1, y1 - y0), hw = 3 + f * 26 * r(); ctx.moveTo(x - hw + (r() - 0.5) * 6, y); ctx.lineTo(x + hw * (0.4 + r() * 0.6), y); }
+    ctx.strokeStyle = 'rgba(241,238,223,0.6)'; ctx.lineWidth = 0.8; ctx.stroke();
+  }
+  var X8 = {};
+  X8.stonypoint = {
+    stat: function (ctx, w, h, cam, far, T, stage) {
+      var r = rng(173), hy = cam.hy, late = stage >= T.split, mx = w * 0.24;
+      ctx.lineCap = 'round';
+      nightSky(ctx, w, hy, r, mx);
+      // the Hudson beyond, and the Highlands across it (Dunderberg) dark against the sky
+      ridge(ctx, w, hy - 4, 26, 4, r, NT.far, 'rgba(10,8,6,0.8)', 0.8);
+      ctx.fillStyle = NT.water; ctx.fillRect(0, hy - 5, w, 5.5);
+      moonPath(ctx, mx, hy - 5, hy, r);
+      L(ctx, 0, hy, w, hy, C.ink, 1);
+      ctx.fillStyle = late ? NT.ground : NT.water; ctx.fillRect(0, hy + 0.5, w, h - hy);
+      if (!late) {
+        // the marsh: dark water, the moon's path on it, low grass hummocks; the causeway's banks
+        moonPath(ctx, cam.pt(-2.2, 30)[0], hy + 1, hy + 60, r);
+        ctx.beginPath();
+        for (var i = 0; i < 70; i++) { var d = Math.pow(r(), 1.5) * 20, xs = (r() < 0.5 ? -1 : 1) * (1.5 + r() * 6), p = cam.pt(xs, d), l = 0.12 * cam.half * p[2] * (0.5 + r()); ctx.moveTo(p[0] - l, p[1]); ctx.lineTo(p[0] + l, p[1]); }
+        ctx.strokeStyle = 'rgba(20,24,34,0.55)'; ctx.lineWidth = 0.8; ctx.stroke();
+        for (var sd = -1; sd <= 1; sd += 2) {
+          camPoly(ctx, cam, [[sd * 1.04, -0.3, 0], [sd * 1.36, -0.3, -0.05], [sd * 1.36, far, -0.05], [sd * 1.04, far, 0]]); ctx.fillStyle = NT.groundLt; ctx.fill();
+          camPoly(ctx, cam, [[sd * 1.36, -0.3, -0.05], [sd * 1.44, -0.3, -0.08], [sd * 1.44, far, -0.08], [sd * 1.36, far, -0.05]]); ctx.fillStyle = NT.rockDk; ctx.fill();
+        }
+        roadBase(ctx, cam, far, null, NT.road, 'rgba(43,33,24,0.12)', 'rgba(20,16,12,0.8)');
+      } else {
+        // the rocky slope: rubble on dark ground, the road a pale worn track
+        ctx.beginPath();
+        for (i = 0; i < 90; i++) { d = Math.pow(r(), 1.4) * 18; xs = (r() < 0.5 ? -1 : 1) * (1.15 + r() * 5); p = cam.pt(xs, d); l = 0.05 * cam.half * p[2] * (0.5 + r()); ctx.moveTo(p[0] - l, p[1]); ctx.quadraticCurveTo(p[0], p[1] - l * 0.8, p[0] + l, p[1]); }
+        ctx.strokeStyle = 'rgba(190,198,210,0.35)'; ctx.lineWidth = 0.8; ctx.stroke();
+        roadBase(ctx, cam, far, NT.bank, NT.road, 'rgba(43,33,24,0.12)', 'rgba(20,16,12,0.8)');
+      }
+      // the road's moonlit crown
+      camPoly(ctx, cam, [[-0.3, -0.3], [0.3, -0.3], [0.3, far], [-0.3, far]]); ctx.fillStyle = 'rgba(250,248,236,0.35)'; ctx.fill();
+    },
+    live: function (ctx, w, h, cam, sc, T, stage) {
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      scatter(ctx, cam, sc, 0.2, 12, 80, function (i) { return (hash(i) * 2 - 1) * 0.95; }, function (p, i, u) { var l = 0.045 * u * (0.5 + hash(i + 9)); ctx.moveTo(p[0] - l, p[1]); ctx.quadraticCurveTo(p[0], p[1] - l * 0.35, p[0] + l, p[1]); });
+      ctx.strokeStyle = 'rgba(43,33,24,0.32)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.beginPath();
+      if (stage < T.split) {
+        // moonlight glinting on the marsh water as the column passes
+        scatter(ctx, cam, sc, 0.14, 9, 90, function (i) { var sd = hash(i * 3) < 0.5 ? -1 : 1; return sd * (1.55 + hash(i * 5) * 2.4); }, function (p, i, u) { var l = 0.06 * u * (0.6 + hash(i + 2)); ctx.moveTo(p[0] - l, p[1]); ctx.lineTo(p[0] + l, p[1]); });
+        ctx.strokeStyle = NT.glint;
+      } else {
+        // stones on the slope, lit on top
+        scatter(ctx, cam, sc, 0.16, 9, 80, function (i) { var sd = hash(i * 3) < 0.5 ? -1 : 1; return sd * (1.12 + hash(i * 5) * 0.5); }, function (p, i, u) { var l = 0.03 * u * (0.6 + hash(i + 2)); ctx.moveTo(p[0] - l, p[1]); ctx.quadraticCurveTo(p[0], p[1] - l, p[0] + l, p[1]); });
+        ctx.strokeStyle = 'rgba(214,218,224,0.6)';
+      }
+      ctx.lineWidth = Math.max(0.7, 1.2 * cam.s(0.5)); ctx.stroke();
+    },
+    plan: function (T, seed, endZ, stage, r) {
+      var items = [], late = stage >= T.split, sd, z;
+      function fn(z0, f) { items.push({ t: 'fn', z: z0, draw: f }); }
+      for (sd = -1; sd <= 1; sd += 2) {
+        if (!late) {
+          // reeds and drowned snags in the marsh
+          for (z = -0.8 + r() * 0.4; z < endZ + 1; z += 0.5 + r() * 0.7) (function (X, z1, n) { fn(z1, function (ctx, cam) { reeds(ctx, cam, X, z1, n); }); })(sd * (1.5 + r() * 2.5), z, 5 + Math.floor(r() * 5));
+          for (z = 0.5 + r(); z < endZ; z += 2.5 + r() * 2) (function (X, z1) { fn(z1, function (ctx, cam) { snag(ctx, cam, X, z1); }); })(sd * (2.3 + r() * 1.6), z);
+        } else {
+          for (z = -0.8 + r() * 0.5; z < endZ + 1.2; z += 0.6 + r() * 0.8) (function (X, z1, rr, sdd) { fn(z1, function (ctx, cam) { boulder(ctx, cam, X, z1, rr, { mid: NT.rock, lt: NT.rockLt }, sdd); }); })(sd * (1.75 + r() * 2.2), z, 0.18 + r() * 0.3, Math.floor(r() * 999));
+          for (z = 0.2 + r(); z < endZ + 1; z += 1.6 + r() * 1.6) (function (X, z1) { fn(z1, function (ctx, cam) { cedar(ctx, cam, X, z1, 0.3, {}); }); })(sd * (2.6 + r() * 1.5), z);
+          // two lines of abatis along the slope, broken where the storming parties cut through
+          for (var row = 0; row < 2; row++) {
+            z = row ? 1.4 : 0.4;
+            while (z < endZ) { var len = 1.2 + r() * 1.6; (function (s2, x2, a, b, k) { fn(b, function (ctx, cam) { abatis(ctx, cam, s2, x2, a, b, k); }); })(sd, row ? 2.15 : 1.42, z, Math.min(endZ, z + len), Math.floor(r() * 999)); z += len + 0.5 + r() * 1.2; }
+          }
+        }
+      }
+      return items;
+    },
+    end: function (ctx, cam, z0, stage, T, r) {
+      var late = stage >= T.split, i;
+      if (!late) {
+        // the headland across the marsh: a dark rock with the works on its crown, the causeway running out to it
+        groundBand(ctx, cam, z0 + 4, 900, 40, NT.water);
+        moonPath(ctx, wp(cam, -2.2, 900)[0], wp(cam, 0, 900)[1], wp(cam, 0, z0 + 4)[1], r);
+        groundBand(ctx, cam, z0 - 0.2, z0 + 4.5, 1.04, NT.road);
+        headland(ctx, cam, z0 + 4.5, 0.8, r);
+      } else {
+        groundBand(ctx, cam, z0 + 2, 900, 40, NT.water);
+        groundBand(ctx, cam, z0 - 1.2, z0 + 2.2, 12, NT.ground);
+        headland(ctx, cam, z0 + 1.6, 1, r);
+        works(ctx, cam, z0, r);
+      }
+    },
+    props: function (ctx, x0, x1, h, side, r, cx, s, mw) {
+      // night at the edges: a dark rocky margin, boulders lit on top, abatis points aimed at the field
+      ctx.fillStyle = 'rgba(38,46,60,0.42)'; ctx.fillRect(x0, 0, x1 - x0, h);
+      var y, ex = side < 0 ? x1 : x0;
+      for (y = 30 + r() * 40; y < h - 10; y += 70 + r() * 70) {
+        var bx = cx - side * 1, bs = s * (0.45 + r() * 0.3);
+        P(ctx, [bx - bs, y + bs * 0.3, bx - bs * 0.7, y - bs * 0.5, bx, y - bs * 0.75, bx + bs * 0.8, y - bs * 0.35, bx + bs, y + bs * 0.3]); FS(ctx, NT.rock, C.ink, 0.9);
+        P(ctx, [bx - bs * 0.7, y - bs * 0.5, bx, y - bs * 0.75, bx + bs * 0.2, y - bs * 0.1, bx - bs * 0.6, y]); ctx.fillStyle = NT.rockLt; ctx.fill();
+      }
+      for (y = 80 + r() * 60; y < h - 30; y += 150 + r() * 110) {
+        var tx = side < 0 ? x0 + 2 : x1 - 2;
+        L(ctx, tx, y - s * 1.2, tx, y + s * 1.2, C.ink, 2.6); L(ctx, tx, y - s * 1.2, tx, y + s * 1.2, NT.log, 1.2);
+        for (var k = -2; k <= 2; k++) { var py = y + k * s * 0.5, qx = ex + side * -0.5 - side * 0, ix = tx + (ex - tx) * 0.95; L(ctx, tx, py, ix, py - s * 0.3, C.ink, 1.3); L(ctx, tx + (ix - tx) * 0.6, py - s * 0.18, ix, py - s * 0.3, '#E4DDC8', 0.8); }
+      }
+    }
+  };
+  function reeds(ctx, cam, X, z, n) {
+    var b = wp(cam, X, z, 0), u = cam.half * b[2], i;
+    if (u * 0.3 < 1) return;
+    ctx.beginPath();
+    for (i = 0; i < n; i++) { var ox = (hash(i + X * 7) - 0.5) * u * 0.25, hh = u * (0.22 + hash(i * 3 + z) * 0.25), lean = (hash(i + z * 3) - 0.5) * u * 0.1; ctx.moveTo(b[0] + ox, b[1]); ctx.quadraticCurveTo(b[0] + ox, b[1] - hh * 0.6, b[0] + ox + lean, b[1] - hh); }
+    ctx.strokeStyle = '#1F252F'; ctx.lineWidth = Math.max(0.6, u * 0.012); ctx.stroke();
+    ctx.beginPath(); for (i = 0; i < n; i += 2) { var ox2 = (hash(i + X * 7) - 0.5) * u * 0.25, hh2 = u * (0.22 + hash(i * 3 + z) * 0.25), lean2 = (hash(i + z * 3) - 0.5) * u * 0.1; ctx.moveTo(b[0] + ox2 + lean2 * 0.9 - 0.4, b[1] - hh2 * 0.85); ctx.lineTo(b[0] + ox2 + lean2 * 0.75 - 0.4, b[1] - hh2 * 0.62); }
+    ctx.strokeStyle = NT.rim; ctx.lineWidth = Math.max(0.6, u * 0.012); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(b[0] - u * 0.2, b[1] + 0.5); ctx.lineTo(b[0] + u * 0.2, b[1] + 0.5); ctx.strokeStyle = NT.glint; ctx.lineWidth = Math.max(0.5, u * 0.008); ctx.stroke();
+  }
+  function snag(ctx, cam, X, z) {
+    var b = wp(cam, X, z, 0), u = cam.half * b[2], t = wp(cam, X, z, 1.1), rr = rng(Math.round(Math.abs(X * 13 + z * 7) * 10) + 1);
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.strokeStyle = '#1C2129'; L(ctx, b[0], b[1], t[0], t[1], '#1C2129', Math.max(1, u * 0.05));
+    ctx.strokeStyle = '#1C2129'; for (var i = 0; i < 3; i++) bareBranches(ctx, t[0], t[1] + u * 0.12 * i, u * (0.18 + rr() * 0.1), -Math.PI / 2 + (i - 1) * 0.7, u * 0.025, 1, rr);
+    L(ctx, b[0] - 0.6, b[1], t[0] - 0.6, t[1], NT.rim, Math.max(0.5, u * 0.01));
+    ctx.restore();
+  }
+  // the rock of Stony Point: a dark mass, moonlit faces on the left, a line of works and a lamp on the crown
+  function headland(ctx, cam, zc, k, r) {
+    var S = Solid(ctx, cam, 1), u = cam.half * cam.s(zc / (cam.dz || 2.2)), lw = Math.max(0.6, u * 0.012), i, pts = [], H = 1.25 * k + 0.45;
+    for (i = 0; i <= 22; i++) { var x = -8 + i * 16 / 22, n = hash(i * 3.7 + 1), hh = H * Math.exp(-Math.pow(x / 4.6, 2)) * (0.8 + 0.3 * n) + (i % 2 ? 0.06 : 0); pts.push([x, zc + Math.abs(x) * 0.12, Math.max(0, hh)]); }
+    var poly = [[-9, zc - 1.5, 0]].concat(pts, [[9, zc - 1.5, 0]]);
+    S.poly(poly); FS(ctx, NT.rockDk, C.ink, lw);
+    // crags: the moon-side face of each knob lit, a stratum line under the crest
+    for (i = 1; i < pts.length - 1; i++) {
+      if (pts[i][2] <= pts[i - 1][2]) continue;
+      S.poly([pts[i - 1], pts[i], [pts[i][0] + 0.15, zc - 0.6, pts[i][2] * 0.5], [pts[i - 1][0] + 0.1, zc - 0.8, pts[i - 1][2] * 0.4]]); ctx.fillStyle = NT.rock; ctx.fill();
+    }
+    ctx.beginPath(); for (var lv = 0.25; lv < 0.8; lv += 0.25) { for (i = 0; i < pts.length - 1; i++) if (pts[i][2] > 0.2) S.seg([pts[i][0], pts[i][1] - 0.3, pts[i][2] * lv], [pts[i + 1][0], pts[i + 1][1] - 0.3, pts[i + 1][2] * lv]); }
+    ctx.strokeStyle = 'rgba(20,16,12,0.45)'; ctx.lineWidth = Math.max(0.5, lw * 0.7); ctx.stroke();
+    ctx.beginPath(); for (i = 0; i < pts.length - 1; i++) if (pts[i + 1][2] > pts[i][2] - 0.02 || pts[i][0] < 0) S.seg(pts[i], pts[i + 1]); ctx.strokeStyle = NT.rim; ctx.lineWidth = Math.max(0.7, lw * 1.2); ctx.stroke();
+    // the works on the crown: a low parapet line with notches, two lit windows
+    var top = H * 0.95;
+    S.poly([[-1.6, zc, top - 0.05], [1.6, zc, top - 0.05], [1.6, zc, top + 0.22 * k + 0.05], [-1.6, zc, top + 0.22 * k + 0.05]]); FS(ctx, NT.earth, C.ink, lw);
+    ctx.fillStyle = C.ink; for (i = -2; i <= 2; i++) { S.poly([[i * 0.6 - 0.08, zc, top + 0.22 * k + 0.05], [i * 0.6 + 0.08, zc, top + 0.22 * k + 0.05], [i * 0.6 + 0.05, zc, top + 0.1 * k], [i * 0.6 - 0.05, zc, top + 0.1 * k]]); ctx.fill(); }
+    ctx.fillStyle = C.ochre; for (i = 0; i < 2; i++) { var lp = S.p(-0.9 + i * 1.5, zc, top + 0.1 * k); ctx.fillRect(lp[0] - 1, lp[1] - 1.2, 2, 1.8); }
+  }
+  // the works across the end of the street: a ditch, a log-revetted earth parapet with embrasures and guns, abatis before it
+  function works(ctx, cam, z0, r) {
+    var S = Solid(ctx, cam, 1), u = cam.half * cam.s(z0 / (cam.dz || 2.2)), lw = Math.max(0.7, u * 0.014), i, W = 4.2, H = 0.62;
+    groundBand(ctx, cam, z0 - 0.45, z0, W + 1, '#363C47');
+    // the top of the parapet receding, then the face of logs
+    S.face([[-W, z0, H], [W, z0, H], [W - 0.3, z0 + 0.7, H + 0.1], [-W + 0.3, z0 + 0.7, H + 0.1]], NT.earthLt, 0, lw);
+    S.face([[-W, z0, 0], [W, z0, 0], [W, z0, H], [-W, z0, H]], NT.log, 0, lw);
+    ctx.beginPath(); for (var lh = 0.1; lh < H; lh += 0.1) S.seg([-W, z0, lh], [W, z0, lh]); ctx.strokeStyle = 'rgba(20,16,12,0.75)'; ctx.lineWidth = Math.max(0.5, lw * 0.6); ctx.stroke();
+    ctx.beginPath(); for (lh = 0.115; lh < H; lh += 0.1) S.seg([-W, z0, lh], [W, z0, lh]); ctx.strokeStyle = 'rgba(200,186,160,0.45)'; ctx.lineWidth = Math.max(0.4, lw * 0.4); ctx.stroke();
+    // embrasures with the guns' muzzles looking down the road at us (clear of the road's centre)
+    var ex = [-3.1, -1.75, 1.75, 3.1];
+    for (i = 0; i < ex.length; i++) {
+      var x = ex[i];
+      S.poly([[x - 0.28, z0, H + 0.01], [x + 0.28, z0, H + 0.01], [x + 0.15, z0, H * 0.45], [x - 0.15, z0, H * 0.45]]); FS(ctx, '#15181E', C.ink, lw);
+      var m = S.p(x, z0 - 0.02, H * 0.62), mr = Math.max(1.2, u * 0.065);
+      O(ctx, m[0], m[1], mr); FS(ctx, C.charcoal, C.ink, lw); O(ctx, m[0], m[1], mr * 0.5); ctx.fillStyle = '#0E0F12'; ctx.fill();
+      ctx.beginPath(); ctx.arc(m[0], m[1], mr, Math.PI * 0.9, Math.PI * 1.6); ctx.strokeStyle = NT.rim; ctx.lineWidth = Math.max(0.5, lw * 0.7); ctx.stroke();
+    }
+    // the parapet's moonlit crest
+    ctx.beginPath(); S.seg([-W, z0, H], [W, z0, H]); ctx.strokeStyle = NT.rim; ctx.lineWidth = Math.max(0.7, lw); ctx.stroke();
+    // a sentry's lantern on the parapet, and abatis before the ditch on both flanks of the road
+    var lp = S.p(-0.95, z0 + 0.2, H + 0.25), lu = Math.max(1.2, u * 0.05);
+    L(ctx, lp[0], lp[1], lp[0], lp[1] + lu * 3, C.ink, Math.max(0.7, lu * 0.3)); P(ctx, [lp[0] - lu, lp[1], lp[0] + lu, lp[1], lp[0] + lu * 0.7, lp[1] - lu * 1.4, lp[0] - lu * 0.7, lp[1] - lu * 1.4]); FS(ctx, C.ochre, C.ink, 0.7);
+    ctx.save(); ctx.beginPath(); O(ctx, lp[0], lp[1] - lu * 0.7, lu * 4); ctx.fillStyle = 'rgba(184,134,43,0.18)'; ctx.fill(); ctx.restore();
+    abatis(ctx, cam, -1, 1.45, z0 - 1.4, z0 - 0.6, 11); abatis(ctx, cam, 1, 1.45, z0 - 1.4, z0 - 0.6, 12);
+    abatis(ctx, cam, -1, 2.7, z0 - 1.3, z0 - 0.6, 13); abatis(ctx, cam, 1, 2.7, z0 - 1.3, z0 - 0.6, 14);
+  }
+
+  // ---------- MARION: a sandy causeway through the cypress swamp, moss, palmettos, fog on the water ----------
+  function fogBand(ctx, cam, x0, x1, z, hgt, seed) {
+    var a = wp(cam, x0, z, 0), b = wp(cam, x1, z, 0), u = cam.half * a[2], top = u * hgt, n = Math.max(4, Math.round(Math.abs(b[0] - a[0]) / Math.max(6, u * 0.4))), rr = rng(seed), i;
+    ctx.beginPath(); ctx.moveTo(a[0], a[1] + u * 0.03);
+    for (i = 0; i <= n; i++) { var x = a[0] + (b[0] - a[0]) * i / n, y = a[1] - top * (0.5 + rr() * 0.6); if (i) ctx.quadraticCurveTo(x - (b[0] - a[0]) / n / 2, y - top * 0.5, x, y); else ctx.lineTo(x, y); }
+    ctx.lineTo(b[0], b[1] + u * 0.03); ctx.closePath();
+    ctx.fillStyle = SW.fog; ctx.fill();
+    ctx.beginPath(); for (i = 0; i < 2; i++) { var yy = a[1] - top * (0.2 + i * 0.3); ctx.moveTo(a[0] + (b[0] - a[0]) * 0.1, yy); ctx.lineTo(a[0] + (b[0] - a[0]) * (0.6 + i * 0.3), yy); }
+    ctx.strokeStyle = 'rgba(43,33,24,0.12)'; ctx.lineWidth = 0.7; ctx.stroke();
+  }
+  // a rice-field dike: a low earth bank running out across flooded ground, a wooden trunk (sluice) in it
+  function dike(ctx, cam, sd, xA, xB, z) {
+    var S = Solid(ctx, cam, sd), u = cam.half * cam.s(z / (cam.dz || 2.2)), lw = Math.max(0.5, u * 0.012);
+    S.face([[xA, z, 0], [xB, z, 0], [xB, z + 0.2, 0.06], [xA, z + 0.2, 0.06]], '#9DA38A', 0, lw);
+    S.face([[xA, z + 0.2, 0.06], [xB, z + 0.2, 0.06], [xB, z + 0.4, 0], [xA, z + 0.4, 0]], '#8A927C', 0, lw);
+    var tx = xA + (xB - xA) * 0.4;
+    S.face([[tx - 0.1, z - 0.02, 0], [tx + 0.1, z - 0.02, 0], [tx + 0.1, z - 0.02, 0.22], [tx - 0.1, z - 0.02, 0.22]], C.boardDk, 0, lw);
+  }
+  X8.marion = {
+    stat: function (ctx, w, h, cam, far, T, stage) {
+      var r = rng(211), hy = cam.hy, i;
+      ctx.lineCap = 'round';
+      // a humid, hazy sky; the far swamp forest as a flat-topped grey wall
+      strokesH(ctx, w, 70, hy - 4, 30, r, 'rgba(60,80,60,0.1)', 0.8, 1.6);
+      ctx.fillStyle = 'rgba(236,238,228,0.5)'; ctx.fillRect(0, hy - 16, w, 16);
+      for (i = 0; i < 14; i++) {
+        var cx = (i + r() * 0.7) / 14 * w, cw = 10 + r() * 12, ch = 6 + r() * 10, base = hy;
+        ctx.beginPath(); ctx.moveTo(cx - cw, base); ctx.lineTo(cx - cw * 0.9, base - ch * 0.7); ctx.quadraticCurveTo(cx - cw * 0.5, base - ch * 1.1, cx, base - ch); ctx.quadraticCurveTo(cx + cw * 0.6, base - ch * 1.15, cx + cw * 0.95, base - ch * 0.6); ctx.lineTo(cx + cw, base); ctx.closePath();
+        FS(ctx, i % 2 ? '#A9B09A' : '#B6BCA6', 'rgba(43,33,24,0.45)', 0.7);
+      }
+      ctx.beginPath(); for (i = 0; i < 4; i++) { ctx.moveTo(0, hy - 2 - i * 2.4); ctx.lineTo(w, hy - 2 - i * 2.4); } ctx.strokeStyle = 'rgba(236,238,228,0.6)'; ctx.lineWidth = 1.2; ctx.stroke();
+      L(ctx, 0, hy, w, hy, C.ink, 1);
+      // black water either side, engraved; a sandy causeway with its banks and two ruts
+      ctx.fillStyle = SW.water; ctx.fillRect(0, hy + 0.5, w, h - hy);
+      ctx.beginPath();
+      for (i = 0; i < 110; i++) { var d = Math.pow(r(), 1.5) * 22, xs = (r() < 0.5 ? -1 : 1) * (1.4 + r() * 6), p = cam.pt(xs, d), l = 0.14 * cam.half * p[2] * (0.4 + r()); ctx.moveTo(p[0] - l, p[1]); ctx.lineTo(p[0] + l, p[1]); }
+      ctx.strokeStyle = 'rgba(30,36,30,0.4)'; ctx.lineWidth = 0.8; ctx.stroke();
+      for (var sd = -1; sd <= 1; sd += 2) {
+        camPoly(ctx, cam, [[sd * 1.04, -0.3, 0], [sd * 1.42, -0.3, -0.04], [sd * 1.42, far, -0.04], [sd * 1.04, far, 0]]); ctx.fillStyle = SW.bank; ctx.fill();
+        camPoly(ctx, cam, [[sd * 1.42, -0.3, -0.04], [sd * 1.5, -0.3, -0.06], [sd * 1.5, far, -0.06], [sd * 1.42, far, -0.04]]); ctx.fillStyle = SW.waterDk; ctx.fill();
+      }
+      roadBase(ctx, cam, far, null, T.road, 'rgba(43,33,24,0.12)');
+      camPoly(ctx, cam, [[-0.16, -0.3], [0.16, -0.3], [0.16, far], [-0.16, far]]); ctx.fillStyle = 'rgba(120,130,80,0.18)'; ctx.fill();
+    },
+    live: function (ctx, w, h, cam, sc, T, stage) {
+      ctx.lineCap = 'round';
+      // ripples and light on the water, sand marks and pine straw on the track, grass on the banks
+      ctx.beginPath();
+      scatter(ctx, cam, sc, 0.12, 9, 100, function (i) { var sd = hash(i * 3) < 0.5 ? -1 : 1; return sd * (1.6 + hash(i * 5) * 2.6); }, function (p, i, u) { var l = 0.07 * u * (0.5 + hash(i + 2)); ctx.moveTo(p[0] - l, p[1]); ctx.lineTo(p[0] + l, p[1]); });
+      ctx.strokeStyle = 'rgba(240,242,232,0.6)'; ctx.lineWidth = Math.max(0.7, 1.1 * cam.s(0.5)); ctx.stroke();
+      ctx.beginPath();
+      scatter(ctx, cam, sc, 0.16, 11, 90, function (i) { return (hash(i) * 2 - 1) * 0.95; }, function (p, i, u) { var l = 0.04 * u * (0.5 + hash(i + 9)); ctx.moveTo(p[0] - l, p[1] - l * 0.3); ctx.lineTo(p[0] + l, p[1] + l * 0.3); });
+      ctx.strokeStyle = 'rgba(122,85,18,0.42)'; ctx.lineWidth = Math.max(0.6, 1.2 * cam.s(0.5)); ctx.stroke();
+      ctx.beginPath();
+      scatter(ctx, cam, sc, 0.1, 9, 120, function (i) { var sd = hash(i * 7) < 0.5 ? -1 : 1; return sd * (1.08 + hash(i * 3) * 0.3); }, function (p, i, u) { var th = 0.05 * u; ctx.moveTo(p[0] - th * 0.4, p[1] - th * 0.7); ctx.quadraticCurveTo(p[0] - th * 0.1, p[1] - th * 0.2, p[0], p[1]); ctx.quadraticCurveTo(p[0] + th * 0.05, p[1] - th * 0.6, p[0] + th * 0.2, p[1] - th); });
+      ctx.strokeStyle = 'rgba(43,74,46,0.5)'; ctx.lineWidth = 0.8; ctx.stroke();
+    },
+    plan: function (T, seed, endZ, stage, r) {
+      var items = [], sd, z;
+      function fn(z0, f) { items.push({ t: 'fn', z: z0, draw: f }); }
+      var open = stage % 2 ? 1 : -1, oz = 2.5 + r() * 2.5;   // one side opens on a flooded rice field with dikes
+      for (sd = -1; sd <= 1; sd += 2) {
+        var rows = [[1.8, 0.5, 1.5, 0.3], [2.9, 0.8, 1.6, 0.36], [4.3, 1.4, 1.8, 0.42]];
+        for (var ro = 0; ro < rows.length; ro++) {
+          z = -0.9 + r() * 0.6;
+          while (z < endZ + 1.6) {
+            var X = sd * (rows[ro][0] + r() * rows[ro][1]);
+            if (!(sd === open && z > oz && z < oz + 2.6 && ro > 0)) (function (X2, z1, rad) { fn(z1, function (ctx, cam) { cypress(ctx, cam, X2, z1, rad, {}); }); })(X, z, rows[ro][3] + r() * 0.08);
+            z += rows[ro][2] + r() * 0.7;
+          }
+        }
+        // palmetto scrub along the banks, a cabbage palm now and then
+        for (z = -0.5 + r() * 0.5; z < endZ + 0.5; z += 0.9 + r() * 1.1) (function (X2, z1, tall) { fn(z1, function (ctx, cam) { palmetto(ctx, cam, X2, z1, tall ? 0.3 : 0.26, { tall: tall }); }); })(sd * (1.42 + r() * 0.2), z, z > 2.5 && r() < 0.25);
+        // river fog lying on the water
+        for (z = 0.3 + r(); z < endZ + 1; z += 1.4 + r() * 1.4) (function (x0, x1, z1, k) { fn(z1, function (ctx, cam) { fogBand(ctx, cam, x0, x1, z1, 0.16 + hash(k) * 0.1, k); }); })(sd * 1.55, sd * (4 + r() * 4), z, Math.floor(r() * 999));
+      }
+      for (var dk = 0; dk < 3; dk++) (function (z1) { fn(z1, function (ctx, cam) { dike(ctx, cam, open, 2.0, 7.5, z1); }); })(oz + 0.3 + dk * 0.85);
+      return items;
+    },
+    end: function (ctx, cam, z0, stage, T, r) {
+      // the swamp closes in: a dark wall of cypress beyond, and a plantation gate across the track (brick piers, the gate swung open)
+      groundBand(ctx, cam, z0 - 0.4, z0 + 1, 1.04, T.road);
+      var i, k;
+      for (i = 0; i < 18; i++) { var X = -7 + i * 0.82 + (r() - 0.5) * 0.4; if (Math.abs(X) < 1.3) X += X < 0 ? -0.8 : 0.8; cypress(ctx, cam, X, z0 + 2.6 + r() * 1.2, 0.36 + r() * 0.1, { hgt: 5 }); }
+      fogBand(ctx, cam, -7, 7, z0 + 1.8, 0.35, 41);
+      var S = Solid(ctx, cam, 1), u = cam.half * cam.s(z0 / (cam.dz || 2.2)), lw = Math.max(0.6, u * 0.013);
+      for (var sd = -1; sd <= 1; sd += 2) {
+        var px = sd * 1.25, pw = 0.17, ph = 0.95;
+        // a low brick wall running off, then the pier with its cap and ball
+        S.face([[sd * 1.42, z0, 0], [sd * 3.6, z0, 0], [sd * 3.6, z0, 0.42], [sd * 1.42, z0, 0.42]], C.brick, 0, lw);
+        ctx.beginPath(); for (k = 1; k < 4; k++) S.seg([sd * 1.42, z0, k * 0.1], [sd * 3.6, z0, k * 0.1]); ctx.strokeStyle = 'rgba(60,20,12,0.35)'; ctx.lineWidth = Math.max(0.4, lw * 0.5); ctx.stroke();
+        S.face([[sd * 1.42, z0 - 0.02, 0.42], [sd * 3.6, z0 - 0.02, 0.42], [sd * 3.6, z0 - 0.02, 0.47], [sd * 1.42, z0 - 0.02, 0.47]], C.stone, 0, lw * 0.7);
+        S.face([[px - pw, z0 + pw, 0], [px - pw, z0 - pw, 0], [px - pw, z0 - pw, ph], [px - pw, z0 + pw, ph]], C.brickDk, 2, lw);
+        S.face([[px - pw, z0 - pw, 0], [px + pw, z0 - pw, 0], [px + pw, z0 - pw, ph], [px - pw, z0 - pw, ph]], C.brick, 0, lw);
+        S.face([[px - pw - 0.04, z0 - pw - 0.04, ph], [px + pw + 0.04, z0 - pw - 0.04, ph], [px + pw + 0.04, z0 - pw - 0.04, ph + 0.07], [px - pw - 0.04, z0 - pw - 0.04, ph + 0.07]], C.stone, 0, lw);
+        var bt = S.p(px, z0 - pw, ph + 0.16); O(ctx, bt[0], bt[1], Math.max(1, u * 0.065)); FS(ctx, C.stone, C.ink, lw);
+        // the gate leaf swung back toward us, boards and a brace
+        var g0 = [px - sd * pw, z0 - 0.05], g1 = [px - sd * pw + sd * 0.05, z0 - 0.85];
+        S.face([[g0[0], g0[1], 0.08], [g1[0], g1[1], 0.08], [g1[0], g1[1], 0.62], [g0[0], g0[1], 0.62]], C.board, 1, lw);
+        ctx.beginPath(); S.seg([g0[0], g0[1], 0.1], [g1[0], g1[1], 0.6]); for (k = 1; k < 4; k++) S.seg([g0[0], g0[1], 0.08 + k * 0.135], [g1[0], g1[1], 0.08 + k * 0.135]); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(0.5, lw * 0.8); ctx.stroke();
+        cypress(ctx, cam, sd * 2.2, z0 - 0.4, 0.4, { hgt: 5.6 });
+      }
+    },
+    props: function (ctx, x0, x1, h, side, r, cx, s, mw) {
+      // black water at the edges, cypress knees standing in it, palmetto fans on the bank
+      var edge = side < 0 ? x1 - 3 : x0 + 3, y, k;
+      ctx.fillStyle = SW.water; if (side < 0) ctx.fillRect(x0 - 40, 0, edge - x0 + 40, h); else ctx.fillRect(edge, 0, x1 - edge + 40, h);
+      ctx.beginPath(); for (y = 6; y < h; y += 5 + r() * 6) { var xx = (side < 0 ? x0 : edge) + r() * (mw - 3), l = 2 + r() * 4; ctx.moveTo(xx, y); ctx.lineTo(xx + l, y); }
+      ctx.strokeStyle = 'rgba(240,242,232,0.55)'; ctx.lineWidth = 0.7; ctx.stroke();
+      L(ctx, edge, 0, edge, h, 'rgba(43,33,24,0.5)', 0.9);
+      for (y = 30 + r() * 40; y < h - 10; y += 55 + r() * 60) {
+        for (k = 0; k < 3; k++) { var kx = cx - side * 2 + (r() - 0.5) * s * 0.9, ky = y + (r() - 0.5) * s * 0.6, kr = s * (0.12 + r() * 0.08), kh = kr * 2.4;
+          ctx.beginPath(); ctx.moveTo(kx - kr, ky); ctx.quadraticCurveTo(kx - kr * 0.3, ky - kh, kx + kr * 0.1, ky - kh); ctx.quadraticCurveTo(kx + kr * 0.4, ky - kh * 0.4, kx + kr, ky); ctx.closePath(); FS(ctx, SW.bark, C.ink, 0.8); }
+      }
+      for (y = 90 + r() * 60; y < h - 20; y += 140 + r() * 120) fan(ctx, edge - side * 1, y, s * 0.8, side < 0 ? Math.PI * 1.1 : -Math.PI * 0.1, side < 0 ? Math.PI * 1.9 : -Math.PI * 0.9, 9, SW.palm, 0.8);
+    }
+  };
+
+  // ---------- COWPENS: open longleaf pine woods, wiregrass, split-rail cattle pens, a low rise ahead, a winter morning ----------
+  X8.cowpens = {
+    stat: function (ctx, w, h, cam, far, T, stage) {
+      var r = rng(307), hy = cam.hy, i;
+      ctx.lineCap = 'round';
+      // a cold clear morning: thin strokes high, a pale band of low sun on the horizon, the Blue Ridge faint far off
+      strokesH(ctx, w, 70, hy - 20, 24, r, 'rgba(47,74,107,0.13)', 0.8, 1.5);
+      ctx.fillStyle = 'rgba(218,180,100,0.1)'; ctx.fillRect(0, hy - 26, w, 26);
+      ctx.fillStyle = 'rgba(255,250,236,0.5)'; ctx.fillRect(0, hy - 10, w, 10);
+      ridge(ctx, w, hy - 2, 14, 5, r, '#E4E2DA', 'rgba(47,74,107,0.35)', 0.7);
+      ctx.beginPath(); for (i = 0; i < 26; i++) { var tx = r() * w, th = 6 + r() * 9; ctx.moveTo(tx, hy); ctx.lineTo(tx, hy - th); } ctx.strokeStyle = 'rgba(43,33,24,0.4)'; ctx.lineWidth = 0.8; ctx.stroke();
+      for (i = 0; i < 30; i++) { var nx = r() * w, ny = hy - 8 - r() * 7; E(ctx, nx, ny, 2.4 + r() * 1.6, 1.2 + r() * 0.6); FS(ctx, '#A2AA90', 'rgba(43,33,24,0.4)', 0.5); }
+      L(ctx, 0, hy, w, hy, C.ink, 1);
+      ctx.fillStyle = T.ground; ctx.fillRect(0, hy + 0.5, w, h - hy);
+      // wiregrass: the open floor of the pine woods, hatched in tufts
+      ctx.beginPath();
+      for (i = 0; i < 150; i++) { var d = Math.pow(r(), 1.3) * 18, xs = (r() < 0.5 ? -1 : 1) * (1.1 + r() * 6), p = cam.pt(xs, d), l = 0.05 * cam.half * p[2]; ctx.moveTo(p[0] - l, p[1]); ctx.lineTo(p[0] - l * 0.3, p[1] - l * 1.2); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0] + l * 0.1, p[1] - l * 1.5); ctx.moveTo(p[0] + l * 0.3, p[1]); ctx.lineTo(p[0] + l, p[1] - l * 1.1); }
+      ctx.strokeStyle = 'rgba(150,120,50,0.38)'; ctx.lineWidth = 0.7; ctx.stroke();
+      roadBase(ctx, cam, far, T.verge, T.road, 'rgba(120,60,30,0.14)');
+      camPoly(ctx, cam, [[-0.2, -0.3], [0.2, -0.3], [0.2, far], [-0.2, far]]); ctx.fillStyle = 'rgba(200,180,110,0.3)'; ctx.fill();
+    },
+    live: function (ctx, w, h, cam, sc, T, stage) {
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      scatter(ctx, cam, sc, 0.18, 12, 80, function (i) { return (hash(i) * 2 - 1) * 0.96; }, function (p, i, u) { var l = 0.045 * u * (0.5 + hash(i + 9)); ctx.moveTo(p[0] - l, p[1]); ctx.quadraticCurveTo(p[0], p[1] - l * 0.35, p[0] + l, p[1]); });
+      ctx.strokeStyle = 'rgba(110,60,30,0.38)'; ctx.lineWidth = Math.max(0.6, 1.3 * cam.s(0.5)); ctx.stroke();
+      // wiregrass clumps on the verges and the open floor
+      ctx.beginPath();
+      scatter(ctx, cam, sc, 0.07, 10, 220, function (i) { var sd = hash(i * 7) < 0.5 ? -1 : 1; return sd * (1.08 + hash(i * 3) * 1.6); }, function (p, i, u) { var th = 0.06 * u; ctx.moveTo(p[0] - th * 0.6, p[1] - th * 0.8); ctx.quadraticCurveTo(p[0] - th * 0.1, p[1] - th * 0.2, p[0], p[1]); ctx.quadraticCurveTo(p[0] + th * 0.05, p[1] - th * 0.7, p[0] + th * 0.1, p[1] - th * 1.2); ctx.moveTo(p[0] + th * 0.1, p[1]); ctx.quadraticCurveTo(p[0] + th * 0.4, p[1] - th * 0.4, p[0] + th * 0.7, p[1] - th * 0.8); });
+      ctx.strokeStyle = PW.grass; ctx.lineWidth = 0.8; ctx.stroke();
+    },
+    plan: function (T, seed, endZ, stage, r) {
+      var items = [], sd, z;
+      function fn(z0, f) { items.push({ t: 'fn', z: z0, draw: f }); }
+      var pz = 3 + r() * 2.5, ps = r() < 0.5 ? -1 : 1, pens = [[ps, pz]];
+      if (r() < 0.7) pens.push([-ps, pz + 2.5 + r() * 2]);
+      function inPen(X, z1) { for (var k = 0; k < pens.length; k++) if (X * pens[k][0] > 2.0 && X * pens[k][0] < 4.8 && z1 > pens[k][1] - 0.4 && z1 < pens[k][1] + 2.2) return true; return false; }
+      for (sd = -1; sd <= 1; sd += 2) {
+        // open woods: pines scattered wide, nothing under them but grass
+        var rows = [[1.6, 0.8, 1.3, 0.2], [2.8, 1.2, 1.5, 0.24], [4.4, 2.0, 1.6, 0.28]];
+        for (var ro = 0; ro < rows.length; ro++) {
+          z = -0.9 + r() * 0.8;
+          while (z < endZ + 1.8) {
+            var X = sd * (rows[ro][0] + r() * rows[ro][1]);
+            if (!inPen(X, z)) (function (X2, z1, rad) { fn(z1, function (ctx, cam) { longleaf(ctx, cam, X2, z1, rad, {}); }); })(X, z, rows[ro][3] + r() * 0.05);
+            z += rows[ro][2] + r() * 1.0;
+          }
+        }
+      }
+      for (var k = 0; k < pens.length; k++) (function (s2, z1) { fn(z1, function (ctx, cam) { pen(ctx, cam, s2 * 2.2, s2 * 4.5, z1, z1 + 1.8); }); })(pens[k][0], pens[k][1]);
+      return items;
+    },
+    end: function (ctx, cam, z0, stage, T, r) {
+      // the low rise ahead: the road climbs it; pines along the crest; a pen at its foot
+      var S = Solid(ctx, cam, 1), zc = z0 + 3.2, i, crest = [];
+      for (i = -12; i <= 12; i += 1.5) crest.push([i, zc + Math.abs(i) * 0.1, 0.42 + 0.12 * Math.sin(i * 0.7) - Math.abs(i) * 0.012]);
+      var face = [[-14, z0, 0]].concat(crest, [[14, z0, 0]]);
+      S.poly(face); FS(ctx, PW.hill, 'rgba(43,33,24,0.6)', 0.8);
+      ctx.save(); S.poly(face); ctx.clip(); ctx.beginPath(); for (i = 1; i < 6; i++) { var f = i / 6; S.seg([-14, z0 + (zc - z0) * f, 0.42 * f], [14, z0 + (zc - z0) * f, 0.42 * f]); } ctx.strokeStyle = 'rgba(150,120,50,0.25)'; ctx.lineWidth = 0.7; ctx.stroke(); ctx.restore();
+      S.poly([[-1.04, z0, 0], [1.04, z0, 0], [0.75, zc, 0.44], [-0.75, zc, 0.44]]); ctx.fillStyle = T.road; ctx.fill();
+      ctx.beginPath(); S.seg([-1.04, z0, 0], [-0.75, zc, 0.44]); S.seg([1.04, z0, 0], [0.75, zc, 0.44]); ctx.strokeStyle = 'rgba(43,33,24,0.6)'; ctx.lineWidth = 0.9; ctx.stroke();
+      var tr = [];
+      for (i = 0; i < 16; i++) { var X = -9 + i * 1.2 + (r() - 0.5) * 0.6; if (Math.abs(X) < 1.2) continue; tr.push([X, zc + 0.3 + r() * 1.6]); }
+      tr.sort(function (a, b) { return b[1] - a[1]; });
+      for (i = 0; i < tr.length; i++) {
+        // stand each pine on the slope: lift by drawing at its crest height
+        ctx.save(); var g = wp(cam, tr[i][0], tr[i][1], 0), g2 = wp(cam, tr[i][0], tr[i][1], 0.42); ctx.translate(0, g2[1] - g[1]);
+        longleaf(ctx, cam, tr[i][0], tr[i][1], 0.24, { noShadow: true }); ctx.restore();
+      }
+      pen(ctx, cam, 1.6, 3.8, z0 - 1.2, z0 + 0.2);
+      longleaf(ctx, cam, -2.1, z0 - 0.3, 0.26, {});
+    },
+    props: function (ctx, x0, x1, h, side, r, cx, s, mw) {
+      // a straight split-rail fence down the edge with doubled posts, wiregrass, a fallen cone or two
+      var fx = side < 0 ? x0 + mw * 0.35 : x1 - mw * 0.35, y;
+      ctx.beginPath(); for (y = 4; y < h; y += 6 + r() * 7) { var tx = (side < 0 ? x0 : x0) + r() * mw, th = 3 + r() * 2.5; ctx.moveTo(tx - th * 0.5, y - th); ctx.lineTo(tx, y); ctx.lineTo(tx + th * 0.4, y - th * 1.1); }
+      ctx.strokeStyle = PW.grass; ctx.lineWidth = 0.8; ctx.stroke();
+      for (var k = 0; k < 2; k++) { L(ctx, fx - 2.2 + k * 4.4, 0, fx - 2.2 + k * 4.4, h, C.ink, 2.6); L(ctx, fx - 2.2 + k * 4.4, 0, fx - 2.2 + k * 4.4, h, '#B99A6A', 0.9); }
+      ctx.fillStyle = C.ink; for (y = 12; y < h; y += 44) { ctx.fillRect(fx - 4, y, 8, 3); }
+      for (y = 60 + r() * 80; y < h - 20; y += 120 + r() * 120) { var cxx = side < 0 ? x1 - 4 : x0 + 4; E(ctx, cxx, y, 1.6, 2.8, 0.4); FS(ctx, PW.bark, C.ink, 0.7); }
+    }
+  };
+
+  // ---------- YORKTOWN: the siege lines, batteries and zigzag trenches, tents behind, the river and the French fleet ----------
+  X8.yorktown = {
+    stat: function (ctx, w, h, cam, far, T, stage) {
+      var r = rng(401), hy = cam.hy, i;
+      ctx.lineCap = 'round';
+      strokesH(ctx, w, 70, hy - 6, 30, r, 'rgba(122,85,18,0.2)', 0.8, 1.6);
+      // powder smoke drifting over the lines
+      ctx.save(); ctx.globalAlpha = 0.45; smokeBank(ctx, w * 0.22, hy - 12, w * 0.32, { h: 7, seed: 3 }); smokeBank(ctx, w * 0.84, hy - 18, w * 0.24, { h: 6, seed: 5 }); ctx.restore();
+      // Gloucester Point's low shore across the river
+      ctx.fillStyle = '#E2D7BA'; ctx.beginPath(); ctx.moveTo(0, hy); for (i = 0; i <= 12; i++) ctx.lineTo(i / 12 * w, hy - 3 - r() * 3); ctx.lineTo(w, hy); ctx.closePath(); FS(ctx, '#E2D7BA', 'rgba(43,33,24,0.5)', 0.7);
+      L(ctx, 0, hy, w, hy, C.ink, 1);
+      ctx.fillStyle = T.ground; ctx.fillRect(0, hy + 0.5, w, h - hy);
+      ctx.beginPath();
+      for (i = 0; i < 80; i++) { var d = Math.pow(r(), 1.3) * 16, xs = (r() < 0.5 ? -1 : 1) * (1.2 + r() * 6), p = cam.pt(xs, d), l = 0.06 * cam.half * p[2]; ctx.moveTo(p[0] - l, p[1]); ctx.quadraticCurveTo(p[0], p[1] - l * 0.4, p[0] + l, p[1]); }
+      ctx.strokeStyle = 'rgba(43,33,24,0.18)'; ctx.lineWidth = 0.8; ctx.stroke();
+      roadBase(ctx, cam, far, T.verge, T.road, 'rgba(43,33,24,0.17)');
+    },
+    live: function (ctx, w, h, cam, sc, T, stage) {
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      scatter(ctx, cam, sc, 0.18, 12, 80, function (i) { return (hash(i) * 2 - 1) * 0.96; }, function (p, i, u) { var l = 0.05 * u * (0.5 + hash(i + 9)); ctx.moveTo(p[0] - l, p[1]); ctx.quadraticCurveTo(p[0], p[1] - l * 0.35, p[0] + l, p[1]); });
+      ctx.strokeStyle = 'rgba(43,33,24,0.4)'; ctx.lineWidth = Math.max(0.6, 1.4 * cam.s(0.5)); ctx.stroke();
+      ctx.beginPath();
+      scatter(ctx, cam, sc, 0.14, 9, 90, function (i) { var sd = hash(i * 7) < 0.5 ? -1 : 1; return sd * (1.1 + hash(i * 3) * 0.45); }, function (p, i, u) { var th = 0.045 * u; ctx.moveTo(p[0] - th * 0.45, p[1] - th * 0.7); ctx.quadraticCurveTo(p[0] - th * 0.1, p[1] - th * 0.2, p[0], p[1]); ctx.quadraticCurveTo(p[0] + th * 0.05, p[1] - th * 0.6, p[0] + th * 0.15, p[1] - th); });
+      ctx.strokeStyle = 'rgba(43,74,46,0.38)'; ctx.lineWidth = 0.7; ctx.stroke();
+    },
+    plan: function (T, seed, endZ, stage, r) {
+      var items = [], sd, z;
+      function fn(z0, f) { items.push({ t: 'fn', z: z0, draw: f }); }
+      for (sd = -1; sd <= 1; sd += 2) {
+        z = 1.0 + r() * 0.8;
+        var last = null;
+        while (z < endZ + 0.6) {
+          var xA = 1.5 + r() * 0.2, xB = xA + 1.5 + r() * 0.9, g = 2;
+          (function (a, b, z1, s2, n) { fn(z1 + 0.5, function (ctx, cam) { if (s2 < 0) battery(ctx, cam, -b, -a, z1, n); else battery(ctx, cam, a, b, z1, n); }); })(xA, xB, z, sd, g);
+          // the zigzag trench back to the last battery
+          if (last != null) {
+            var zz = [], zl = last + 1.0, zn = z - 0.1, steps = Math.max(1, Math.round((zn - zl) / 0.9));
+            for (var k = 0; k <= steps; k++) zz.push([sd * (k % 2 ? 3.5 : 2.6), zl + (zn - zl) * k / steps, 0]);
+            (function (pts, z1) { fn(z1, function (ctx, cam) { trench(ctx, cam, pts); }); })(zz, zn);
+          }
+          last = z;
+          // tents in a row well behind
+          for (var t = 0; t < 3; t++) (function (X, z1, s2) { fn(z1, function (ctx, cam) { tent(ctx, cam, X, z1, s2); }); })(sd * (4.6 + t * 0.75 + r() * 0.2), z + 0.6 + r() * 0.4, sd);
+          z += 2.4 + r() * 1.6;
+        }
+      }
+      return items;
+    },
+    end: function (ctx, cam, z0, stage, T, r) {
+      // the York River downstream, the French ships of the line at its mouth, the town's houses on the bluff to the left
+      groundBand(ctx, cam, z0 + 0.8, 600, 80, C.water);
+      waterLines(ctx, cam, z0 + 0.8, 600, 2.3, 0.26);
+      ship(ctx, cam, 3.4, z0 + 12, 3.2, -1, { pen: '#F4F0E4', decks: 2, ensign: true });
+      ship(ctx, cam, -2.2, z0 + 17, 3.0, 1, { pen: '#F4F0E4', decks: 2, ensign: true });
+      ship(ctx, cam, 0.9, z0 + 24, 2.6, -1, { pen: '#F4F0E4' });
+      // the near bank and the bluff
+      groundBand(ctx, cam, z0 - 2.5, z0 + 0.8, 80, T.ground);
+      var e0 = wp(cam, -9, z0 + 0.8), e1 = wp(cam, 9, z0 + 0.8); L(ctx, e0[0], e0[1], e1[0], e1[1], 'rgba(43,33,24,0.7)', 1);
+      var hs = [[-4.6, 'brick', 0.5, 0.75], [-3.55, 'frame', 0.42, 0.65], [-2.6, 'brick', 0.36, 0.7], [2.9, 'frame', 0.4, 0.6], [3.9, 'brick', 0.45, 0.7]];
+      for (var i = 0; i < hs.length; i++) farHouse(ctx, cam, hs[i][0], z0 + 0.1 + (i % 2) * 0.3, hs[i][2], hs[i][3], 0.32, hs[i][1]);
+      // a low haze of powder smoke over the water
+      var hy0 = wp(cam, 0, z0 + 30)[1], hy1 = wp(cam, 0, z0 + 2)[1];
+      ctx.fillStyle = YK.haze; ctx.fillRect(0, hy0 - 6, cam.w || 400, Math.max(4, (hy1 - hy0) * 0.35));
+      // the last parapet across the foot of the bluff, gabions on its crest
+      battery(ctx, cam, -3.4, -1.3, z0 - 1.3, 1); battery(ctx, cam, 1.3, 3.4, z0 - 1.3, 1);
+    },
+    props: function (ctx, x0, x1, h, side, r, cx, s, mw) {
+      // gabions (seen from above: a wicker ring of earth), fascines, a pyramid of shot
+      var y, k;
+      for (y = 26 + r() * 30; y < h - 16; y += 46 + r() * 40) {
+        var pick = r();
+        if (pick < 0.55) { var gr = s * 0.42; O(ctx, cx, y, gr); FS(ctx, YK.wicker, C.ink, 0.9); O(ctx, cx, y, gr * 0.62); FS(ctx, YK.earthDk, 'rgba(43,33,24,0.6)', 0.6);
+          ctx.beginPath(); for (k = 0; k < 8; k++) { var a = k / 8 * TAU; ctx.moveTo(cx + Math.cos(a) * gr * 0.65, y + Math.sin(a) * gr * 0.65); ctx.lineTo(cx + Math.cos(a) * gr, y + Math.sin(a) * gr); } ctx.strokeStyle = 'rgba(43,33,24,0.5)'; ctx.lineWidth = 0.6; ctx.stroke(); }
+        else if (pick < 0.85) fascine(ctx, cx, y, s);
+        else { var bs = s * 0.16; for (k = 0; k < 3; k++) { O(ctx, cx - bs * 2 + k * bs * 2, y, bs); FS(ctx, C.charcoal, C.ink, 0.6); } O(ctx, cx - bs, y - bs * 1.6, bs); FS(ctx, C.charcoal, C.ink, 0.6); O(ctx, cx + bs, y - bs * 1.6, bs); FS(ctx, C.charcoal, C.ink, 0.6); }
+      }
+    }
+  };
+
+  // ---------- gate-type icons for the tier-2 gates, and the one-battle mark (v8) ----------
+  // rally: three bars, an arrow rising on the shortest ("+N to your fewest")
+  GATE_ICON.rally = function (ctx, fg, bg, px, big) {
+    var bars = [[-15, 13], [-4.5, 5], [6, 9.5]];
+    for (var i = 0; i < 3; i++) { P(ctx, [bars[i][0], 15, bars[i][0] + 8.5, 15, bars[i][0] + 8.5, 15 - bars[i][1], bars[i][0], 15 - bars[i][1]]); ctx.fillStyle = fg; ctx.fill(); }
+    // the arrow over the short middle bar
+    P(ctx, [-2.6, 7, 2.6, 7, 2.6, -4, 7.6, -4, 0, -15.5, -7.6, -4, -2.6, -4]); ctx.fillStyle = fg; ctx.fill();
+    if (big) { L(ctx, -15, 13, -7.5, 13, bg, 0.9 * px); L(ctx, 6, 13, 13.5, 13, bg, 0.9 * px); }
+  };
+  // muster: tally marks struck through, and a plus (it grows with every gate passed)
+  GATE_ICON.muster = function (ctx, fg, bg, px, big) {
+    var xs = big ? [-14, -9, -4, 1] : [-13, -7, -1];
+    for (var i = 0; i < xs.length; i++) L(ctx, xs[i], -5, xs[i], 15, fg, 3.4);
+    L(ctx, -17, 11, 4.5, -2, fg, 3.2);
+    P(ctx, [9.5, -15, 13.5, -15, 13.5, -10, 18.5, -10, 18.5, -6, 13.5, -6, 13.5, -1, 9.5, -1, 9.5, -6, 4.5, -6, 4.5, -10, 9.5, -10]); ctx.fillStyle = fg; ctx.fill();
+  };
+  // militia: a man in a round hat and fringed hunting shirt, an hourglass at his side ("for one battle")
+  GATE_ICON.militia = function (ctx, fg, bg, px, big) {
+    ctx.fillStyle = fg;
+    E(ctx, -4, -10.5, 9, 2.6); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-9, -10.5); ctx.quadraticCurveTo(-9, -17.5, -4, -17.5); ctx.quadraticCurveTo(1, -17.5, 1, -10.5); ctx.closePath(); ctx.fill();
+    O(ctx, -4, -6, 3.6); ctx.fillStyle = bg; ctx.fill(); O(ctx, -4, -6, 3.6); ctx.strokeStyle = fg; ctx.lineWidth = Math.max(1.4, 1.1 * px); ctx.stroke();
+    ctx.fillStyle = fg;
+    P(ctx, [-13, 15, -12, 0, -8, -2.5, 0, -2.5, 4, 0, 5, 15]); ctx.fill();
+    // the shirt's fringed cape and belt, cut in the ground colour
+    ctx.beginPath(); ctx.moveTo(-11.5, 3.5); ctx.quadraticCurveTo(-4, 7, 3.5, 3.5); ctx.strokeStyle = bg; ctx.lineWidth = Math.max(1, 0.9 * px); ctx.stroke();
+    L(ctx, -12.5, 9.5, 4.5, 9.5, bg, Math.max(1, 0.9 * px));
+    if (big) { ctx.beginPath(); for (var f = -10; f <= 2; f += 2.4) { ctx.moveTo(f, 4.6); ctx.lineTo(f - 0.3, 6.6); } ctx.lineWidth = 0.7 * px; ctx.stroke(); }
+    // the hourglass
+    P(ctx, [8, -3, 18, -3, 18, -1.2, 14.2, 5.5, 18, 12.2, 18, 14, 8, 14, 8, 12.2, 11.8, 5.5, 8, -1.2]); ctx.fillStyle = fg; ctx.fill();
+    P(ctx, [10.4, 11.6, 15.6, 11.6, 13, 8]); ctx.fillStyle = bg; ctx.fill();
+  };
+  // french: a fleur-de-lis (the allies' mark on French-named gates)
+  GATE_ICON.french = function (ctx, fg, bg, px, big) {
+    ctx.fillStyle = fg;
+    // the centre petal
+    ctx.beginPath(); ctx.moveTo(0, -16.5); ctx.bezierCurveTo(5.5, -10.5, 5, -3, 1.8, 3); ctx.lineTo(-1.8, 3); ctx.bezierCurveTo(-5, -3, -5.5, -10.5, 0, -16.5); ctx.closePath(); ctx.fill();
+    // the side petals curling out and down
+    for (var sd = -1; sd <= 1; sd += 2) {
+      ctx.beginPath(); ctx.moveTo(sd * 2.4, 3.5); ctx.bezierCurveTo(sd * 3, -6, sd * 12, -11, sd * 15.5, -6.5); ctx.bezierCurveTo(sd * 17.5, -3.5, sd * 15.5, 0.5, sd * 12.2, -0.6);
+      ctx.bezierCurveTo(sd * 13.6, -4, sd * 9.5, -5, sd * 7.6, 1); ctx.lineTo(sd * 6.8, 3.5); ctx.closePath(); ctx.fill();
+      // the lower foot
+      ctx.beginPath(); ctx.moveTo(sd * 1.6, 8.5); ctx.bezierCurveTo(sd * 3, 12.5, sd * 8, 14, sd * 10.5, 12.5); ctx.bezierCurveTo(sd * 8, 11.5, sd * 6, 9.5, sd * 5.5, 8.5); ctx.closePath(); ctx.fill();
+    }
+    ctx.beginPath(); ctx.moveTo(-1.8, 8); ctx.lineTo(1.8, 8); ctx.lineTo(0.8, 15.5); ctx.lineTo(-0.8, 15.5); ctx.closePath(); ctx.fill();
+    // the band
+    rrect(ctx, -9.5, 3.2, 19, 5, 1.2); ctx.fill();
+    if (big) { L(ctx, -8, 5.7, 8, 5.7, bg, 0.8 * px); ctx.beginPath(); ctx.moveTo(0, -12); ctx.quadraticCurveTo(1.6, -6, 0, 0); ctx.strokeStyle = bg; ctx.lineWidth = 0.7 * px; ctx.stroke(); }
+  };
+  // militiaMark(ctx, x, y, size, {color, bg}): a small hourglass for soldiers who stay one battle only. size = the
+  // figure's size (9..16 px); the mark is about 0.42 x size high (at least 5 px), centred on x, y: draw it just above the hat.
+  function militiaMark(ctx, x, y, size, opts) {
+    opts = opts || {};
+    var hgt = Math.max(5, size * 0.42), w = hgt * 0.72, fg = opts.color || C.ink, bg = opts.bg || C.paper, lw = Math.max(0.8, hgt * 0.1);
+    ctx.save(); ctx.translate(Math.round(x * 2) / 2, Math.round(y * 2) / 2); ctx.lineJoin = 'round';
+    P(ctx, [-w / 2, -hgt / 2, w / 2, -hgt / 2, 0, 0, w / 2, hgt / 2, -w / 2, hgt / 2, 0, 0]); FS(ctx, bg, fg, lw);
+    P(ctx, [-w * 0.28, hgt / 2, w * 0.28, hgt / 2, 0, hgt * 0.18]); ctx.fillStyle = fg; ctx.fill();
+    L(ctx, -w * 0.62, -hgt / 2, w * 0.62, -hgt / 2, fg, lw * 1.3); L(ctx, -w * 0.62, hgt / 2, w * 0.62, hgt / 2, fg, lw * 1.3);
+    ctx.restore();
+  }
+
+  // ---------- the four later roundels redrawn to match their backdrops (v8) ----------
+  VIGNETTE.stonypoint = function (ctx) {
+    // night: the moon over the Hudson, the rock with the log-and-earth works on its crown, abatis points before it
+    ctx.fillStyle = NT.sky; ctx.fillRect(-24, -24, 48, 34);
+    hatchRect(ctx, -24, -24, 24, 10, 2.4, 'rgba(200,208,222,0.16)', 0.7);
+    O(ctx, -10, -12, 4.6); FS(ctx, NT.moon, C.ink, 0.8);
+    ctx.fillStyle = NT.moon; [[6, -17], [14, -12], [2, -9], [17, -19]].forEach(function (s) { ctx.fillRect(s[0] - 0.6, s[1] - 0.6, 1.2, 1.2); });
+    ctx.fillStyle = NT.water; ctx.fillRect(-24, 4, 48, 20); hatchRect(ctx, -24, 4, 24, 24, 2.2, 'rgba(10,8,6,0.35)', 0.6);
+    ctx.beginPath(); for (var y = 6; y < 22; y += 2.4) { ctx.moveTo(-13, y); ctx.lineTo(-7, y); } ctx.strokeStyle = 'rgba(241,238,223,0.6)'; ctx.lineWidth = 0.7; ctx.stroke();
+    P(ctx, [-24, 9, -14, 6, -8, -1, -2, -3, 6, -4, 12, 0, 18, 3, 24, 6, 24, 14, -24, 14]); FS(ctx, NT.rockDk, C.ink, 0.9);
+    P(ctx, [-14, 6, -8, -1, -2, -3, -5, 4]); ctx.fillStyle = NT.rock; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-14, 6); ctx.lineTo(-8, -1); ctx.lineTo(-2, -3); ctx.strokeStyle = NT.rim; ctx.lineWidth = 0.8; ctx.stroke();
+    // the works: a log parapet with two dark embrasures and a lit lamp
+    P(ctx, [-6, -2.8, 11, -2.8, 11, -8, -6, -8]); FS(ctx, NT.log, C.ink, 0.9);
+    ctx.fillStyle = '#121418'; ctx.fillRect(-3, -8, 2.6, 3); ctx.fillRect(5, -8, 2.6, 3);
+    L(ctx, -6, -8, 11, -8, NT.rim, 0.7);
+    ctx.fillStyle = C.ochre; ctx.fillRect(1.6, -6.4, 1.6, 1.6);
+    // abatis: sharpened stakes aimed down at us
+    ctx.beginPath(); for (var i = 0; i < 6; i++) { var x = -16 + i * 6.4; ctx.moveTo(x, 18); ctx.lineTo(x + 4, 11); ctx.moveTo(x + 2, 18); ctx.lineTo(x - 2, 12); } ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.beginPath(); for (i = 0; i < 6; i++) { x = -16 + i * 6.4; ctx.moveTo(x + 3, 12.5); ctx.lineTo(x + 4, 11); ctx.moveTo(x - 1.2, 13.2); ctx.lineTo(x - 2, 12); } ctx.strokeStyle = '#E8E2CF'; ctx.lineWidth = 0.9; ctx.stroke();
+  };
+  VIGNETTE.marion = function (ctx) {
+    // cypress in black water: flared trunks, knees, flat tiered crowns with a little moss, a palmetto fan, fog on the water
+    hatchRect(ctx, -24, -24, 24, 6, 3, 'rgba(60,80,60,0.15)', 0.7);
+    ctx.fillStyle = SW.water; ctx.fillRect(-24, 6, 48, 18); hatchRect(ctx, -24, 6, 24, 24, 2.2, 'rgba(20,16,12,0.35)', 0.6);
+    ctx.beginPath(); for (var y = 8; y < 22; y += 3) { ctx.moveTo(-20, y); ctx.lineTo(-12, y); ctx.moveTo(4, y + 1); ctx.lineTo(16, y + 1); } ctx.strokeStyle = 'rgba(240,242,232,0.55)'; ctx.lineWidth = 0.7; ctx.stroke();
+    var tr = [[-9, 3.2, -6], [10, 2.6, -2]];
+    for (var i = 0; i < tr.length; i++) {
+      var x0 = tr[i][0], w0 = tr[i][1], top = tr[i][2] - 12;
+      P(ctx, [x0 - w0 * 2.6, 12, x0 - w0 * 0.7, 6, x0 - w0 * 0.4, top, x0 + w0 * 0.4, top, x0 + w0 * 0.7, 6, x0 + w0 * 2.4, 12]); FS(ctx, SW.bark, C.ink, 0.9);
+      for (var k = 0; k < 2; k++) { E(ctx, x0 - 2 + k * 7 + (i ? -14 : 0) * 0, top + k * 5 - 1, 10 - k * 2, 3); FS(ctx, k ? SW.crown : SW.crownLt, C.ink, 0.9); }
+      ctx.beginPath(); for (k = 0; k < 4; k++) { var mx = x0 - 7 + k * 4.4; ctx.moveTo(mx, top + 6); ctx.quadraticCurveTo(mx + 0.8, top + 9, mx - 0.3, top + 11); } ctx.strokeStyle = SW.moss; ctx.lineWidth = 1.2; ctx.stroke();
+      P(ctx, [x0 + 6, 12, x0 + 7, 9, x0 + 8, 12]); FS(ctx, SW.bark, C.ink, 0.7);
+    }
+    fan(ctx, -17, 15, 7, -Math.PI * 0.95, -Math.PI * 0.2, 9, SW.palm, 0.8);
+    ctx.fillStyle = SW.fog; ctx.fillRect(-24, 10, 48, 3);
+  };
+  VIGNETTE.cowpens = function (ctx) {
+    // open longleaf pines on a winter morning: tall bare trunks, tufted crowns, wiregrass, a rail pen
+    hatchRect(ctx, -24, -24, 24, 2, 3.2, 'rgba(47,74,107,0.12)', 0.7);
+    ctx.fillStyle = 'rgba(218,180,100,0.25)'; ctx.fillRect(-24, -2, 48, 5);
+    P(ctx, [-24, 3, -6, 1, 12, 3, 24, 2, 24, 24, -24, 24]); FS(ctx, PW.hill, C.ink, 0.9);
+    var tr = [[-14, -13, 1.1], [-2, -18, 1.3], [11, -11, 1.0]];
+    for (var i = 0; i < tr.length; i++) {
+      var t = tr[i]; L(ctx, t[0], 6, t[0], t[1], C.ink, 2.4 * t[2]); L(ctx, t[0], 6, t[0], t[1], PW.bark, 1.0 * t[2]);
+      var tf = [[-3.2, 4.5], [3, 2.5], [-2.4, -0.5], [0.4, -3.4]];
+      for (var k = 0; k < tf.length; k++) { var bx = t[0] + tf[k][0] * t[2], by = t[1] + tf[k][1]; L(ctx, t[0], by + 1.5, bx, by, C.ink, 0.9); needleBurst(ctx, bx, by, 2.2 * t[2], k % 2 ? PW.needleDk : PW.needle, 0.7); }
+    }
+    ctx.beginPath(); for (var g = -20; g < 22; g += 3.4) { ctx.moveTo(g, 9 + (g % 2)); ctx.lineTo(g + 1, 6.5); ctx.moveTo(g + 1.6, 9); ctx.lineTo(g + 2.2, 6.8); } ctx.strokeStyle = 'rgba(150,120,50,0.6)'; ctx.lineWidth = 0.7; ctx.stroke();
+    ctx.beginPath(); for (var r2 = 0; r2 < 3; r2++) { ctx.moveTo(-22, 19 - r2 * 2.6); ctx.lineTo(22, 19 - r2 * 2.6); } ctx.strokeStyle = C.ink; ctx.lineWidth = 1.3; ctx.stroke();
+    ctx.beginPath(); for (i = -20; i <= 20; i += 8) { ctx.moveTo(i, 20.5); ctx.lineTo(i, 12.5); } ctx.lineWidth = 1.6; ctx.stroke();
+  };
+  VIGNETTE.yorktown = function (ctx) {
+    // the siege: an earth parapet with gabions and a gun in its embrasure, the river beyond with a French ship (plain white ensign)
+    hatchRect(ctx, -24, -24, 24, -4, 3.2, 'rgba(122,85,18,0.16)', 0.7);
+    ctx.fillStyle = C.water; ctx.fillRect(-24, -4, 48, 9); hatchRect(ctx, -24, -4, 24, 5, 2.2, 'rgba(43,33,24,0.28)', 0.6);
+    mast(ctx, -2, -4, -19, [[0.4, 4.4], [0.72, 3.4]], 1.0); mast(ctx, 6, -4, -16, [[0.4, 3.6], [0.72, 2.6]], 0.9); mast(ctx, -9, -4, -14, [[0.5, 2.6]], 0.8);
+    P(ctx, [-12, -6, 9, -6, 8, -2.5, -11, -2.5]); FS(ctx, C.charcoal, C.ink, 0.8);
+    P(ctx, [-12, -10.5, -16, -10.5, -16, -8, -12, -8]); FS(ctx, '#F4F0E4', C.ink, 0.6); L(ctx, -12, -11, -12, -6, C.ink, 0.6);
+    ctx.save(); ctx.globalAlpha = 0.85; cloud(ctx, [[12, -12, 4], [16, -13, 3.4], [19, -11, 3]], 0.7); ctx.restore();
+    // the parapet, gabions on its crest, the embrasure and the gun's muzzle
+    P(ctx, [-24, 6, 24, 6, 24, 24, -24, 24]); FS(ctx, YK.earth, C.ink, 1);
+    ctx.save(); P(ctx, [-24, 6, 24, 6, 24, 24, -24, 24]); hatchPath(ctx, -24, 6, 24, 24, 2.4, 0.3, 0.6); ctx.restore();
+    for (var i = 0; i < 7; i++) { var gx = -21 + i * 6.6; if (Math.abs(gx + 1) < 5) continue; P(ctx, [gx - 2.4, 6, gx + 2.4, 6, gx + 2.4, 0, gx - 2.4, 0]); FS(ctx, YK.wicker, C.ink, 0.8); L(ctx, gx - 2.4, 3, gx + 2.4, 3, 'rgba(43,33,24,0.6)', 0.6); }
+    P(ctx, [-6, 6, 4, 6, 1.5, 12, -3.5, 12]); FS(ctx, '#6E5E44', C.ink, 0.9);
+    O(ctx, -1, 9.6, 2.6); FS(ctx, C.charcoal, C.ink, 0.8); O(ctx, -1, 9.6, 1.1); ctx.fillStyle = '#111'; ctx.fill();
+  };
+
+  //X8-END
   var FP_ART = {
     COLORS: C, FONT: FONT, FONT_SC: FONT_SC, TYPE_COLOR: TYPE_COLOR,
     dpr: (typeof window !== 'undefined' && window.devicePixelRatio) || 1,
@@ -3187,7 +4091,7 @@
     building: building, homography: homography, house: house, houseShadow: houseShadow, hall: hall, tree: tree, fence: fence, LIGHT: LIGHT,
     streetCam: streetCam, street: street, field: field, paper: paper, fog: fog,
     THEMES: THEMES, town: town, lantern: lanternPost,
-    gateTypeIcon: gateTypeIcon, upgradeIcon: upgradeIcon, GATE_TYPES: ['trade', 'risk', 'multiplier'], UPGRADES: ['powder', 'cartridges', 'bayonet', 'grapeshot', 'sabres', 'surgeon', 'scouts', 'sergeant'],
+    gateTypeIcon: gateTypeIcon, upgradeIcon: upgradeIcon, militiaMark: militiaMark, GATE_TYPES: ['trade', 'risk', 'multiplier', 'rally', 'muster', 'militia', 'french'], UPGRADES: ['powder', 'cartridges', 'bayonet', 'grapeshot', 'sabres', 'surgeon', 'scouts', 'sergeant'],
     mapBase: mapBase, MAP_PLACES: MAP_PLACES, MAP_GEO: MAP_GEO, mapUV: mapUV, vignette: vignette, PLACES: ['williamsburg', 'boston', 'trenton', 'saratoga', 'stonypoint', 'marion', 'cowpens', 'yorktown'],
     smoke: smoke, smokeBank: smokeBank, ball: ball, tracer: tracer, strike: strike, cannonBlast: cannonBlast, ballShadow: ballShadow, blast: blast, hit: hit, dust: dust
   };

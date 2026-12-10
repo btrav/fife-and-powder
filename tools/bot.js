@@ -7,17 +7,25 @@ const D = require(SRC + '/data.js');
 // campaign and upgrades: node bot.js 200 person boston powder,bayonet   (or CAMP=boston UPG=powder,bayonet; KINDS=trade,risk)
 const CAMP = process.argv[4] || process.env.CAMP || 'williamsburg';
 const UPG = (process.argv[5] || process.env.UPG || '').split(',').filter(Boolean);
-const KINDS = (process.env.KINDS || '').split(',').filter(Boolean);
-L.applyCampaign(D, CAMP, { upgrades: UPG, kinds: KINDS });
-const MODS = D.mods;
+// upgrades "rand4" (or randN): every run draws its own N of the eight (a typical player's set), seeded by the run
+const RANDN = UPG.length === 1 && /^rand\d+$/.test(UPG[0]) ? +UPG[0].slice(4) : -1;
+// gate kinds open: KINDS=..., else what a player has by then (tier 2: the early three's; Yorktown: all six)
+const C0 = L.findCampaign(D, CAMP), ALLK = Object.keys(D.gateKinds);
+const KINDS = process.env.KINDS !== undefined ? process.env.KINDS.split(',').filter(Boolean)
+  : C0 && C0.tier === 2 ? ['trade', 'risk', 'mult'] : C0 && C0.tier === 3 ? ALLK : [];
+L.applyCampaign(D, CAMP, { upgrades: RANDN >= 0 ? [] : UPG, kinds: KINDS });
+let MODS = D.mods, EMODS = D.emods;
+function upgradesFor(seed){ if (RANDN < 0) return; const r=mul(seed*7+12345), ids=D.upgrades.map(u=>u.id); for(let i=ids.length-1;i>0;i--){const j=Math.floor(r()*(i+1)); [ids[i],ids[j]]=[ids[j],ids[i]];}
+  L.applyCampaign(D, CAMP, { upgrades: ids.slice(0, RANDN), kinds: KINDS }); MODS = D.mods; EMODS = D.emods; }
 if (process.env.PATCH) { (new Function('D', process.env.PATCH))(D); }
 if (process.env.PACE) L.setDefaultPace(+process.env.PACE);
 const STOP = +(process.env.STOP || 6);
 function mul(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const card = id => D.cards.find(c=>c.id===id);
 // what a gate is worth to the bots: plain gates exactly as before; other kinds by expected gain, less what they cost
-function gval(c, army){ if(!c.kind) return c.value; const e=L.gateEV(army,c); return e.gain - (e.cost ? e.cost*W[e.costType]/W[c.unit] : 0); }
-function takeGate(army, c, rng){ if(!c.kind) return L.addUnits(army, c.unit, c.value); return L.gateResult(army, c, c.kind==='risk'?rng():0).army; }
+function gval(c, army, passed){ if(!c.kind) return c.value; const e=L.gateEV(army,c,passed); return e.gain - (e.cost ? e.cost*W[e.costType]/W[c.unit] : 0); }
+function takeGate(army, c, rng, passed, M){ if(!c.kind) return L.addUnits(army, c.unit, c.value); const g=L.gateResult(army, c, c.kind==='risk'?rng():0, passed); if(M) M.n+=g.militia; return g.army; }
+const gu = (c, army) => L.gateUnit(c, army);
 const unit = id => card(id).unit;
 const W = {inf:1,cav:1.5,art:2.2}, TYPES=['inf','cav','art'];
 // the game's field geometry per street (game.js setGeom): streets with an enemy reserve move down 28, two-rank streets 186 apart
@@ -31,7 +39,7 @@ function parts(c){ return c ? L.colParts(c) : []; }
 function need(st, fog, resHidden){ const n={inf:0,cav:0,art:0}; let hidden=0; st.enemy.forEach((c,i)=>{ if(!c) return; if(fog && !fog[i]){ parts(c).forEach(p=>hidden+=p.n); return; } parts(c).forEach(p=>{ n[L.counterOf(p.type,D.types)] += p.n*W[p.type]; }); });
   const r=st.enemyReserve; if (r) { if (resHidden) hidden+=r.n; else n[L.counterOf(r.type,D.types)] += r.n*W[r.type]*0.7; }
   TYPES.forEach(t=>n[t]+=hidden*1.4/3); return n; }
-function fogFor(s){ const st=D.stages[s]; const f=[true,true,true]; if(!st||!st.fog) return f; for(let i=0;i<3;i++) f[i]= i===st.shown || !st.enemy[i]; return f; }
+function fogFor(s){ const st=D.stages[s]; const f=[true,true,true]; if(!st||!st.fog||D.noFog) return f; for(let i=0;i<3;i++) f[i]= i===st.shown || !st.enemy[i]; return f; }
 let REARLANE=-1;   // set per street: the lane where the enemy stands two deep (most rear worth)
 function pol(name){ return name==='open0'?{lane:'open',at:0}: name==='need4'?{lane:'need',at:4}: name==='rear05'?{lane:REARLANE,at:0.5}: name==='need3'?{lane:'need',at:3}:{lane:'auto'}; }
 function rearLane(st){ let b=-1,bw=0; st.enemy.forEach((c,i)=>{ const p=parts(c); if(p[1]){ const w=p[1].n*W[p[1].type]; if(w>bw){bw=w;b=i;} } }); return b; }
@@ -50,7 +58,7 @@ function variants(s, res){
   return out;
 }
 function score(r){ return (r.winner===0?1:0)+L.armyTotal(r.army)/200; }
-function evalLine(s, st, sidx, seed, res, pn, k){ let sc=0; for(let i=0;i<k;i++){ const r=L.simulateSides(sideOf(s), enemyOf(st), mul(seed+i*7919), geomFor(sidx), Object.assign({reserve:res,mods:MODS},pol(pn))); sc+=score(r);} return sc/k; }
+function evalLine(s, st, sidx, seed, res, pn, k){ let sc=0; for(let i=0;i<k;i++){ const r=L.simulateSides(sideOf(s), enemyOf(st), mul(seed+i*7919), geomFor(sidx), Object.assign({reserve:res,mods:MODS,emods:EMODS},pol(pn))); sc+=score(r);} return sc/k; }
 function bestLine(army, st, sidx, seed, res, smart){
   REARLANE = rearLane(st);
   const pols = res ? (REARLANE>=0 ? ['open0','need4','rear05'] : ['open0','need4']) : ['none'];
@@ -68,6 +76,7 @@ function bestLine(army, st, sidx, seed, res, smart){
   return top[0];
 }
 function play(cfg, seed){
+  upgradesFor(seed);
   const rng=mul(seed); let army=Object.assign({inf:0,cav:0,art:0},D.startArmy); const deck=D.starterDeck.slice();
   let just=null, fog=[true,true,true], resHidden=false; const out={stage:7, log:[], reason:'', used:[]};
   const smart = cfg==='smart', careless = cfg==='careless', person = cfg==='person';
@@ -78,27 +87,32 @@ function play(cfg, seed){
     const nd=need(st, fog, resHidden);
     const pairs=L.dealTypedPairs(deck, st.gatePairs, unit, st.gateTypes, rng, id=>card(id).draft?D.draftWeight:1);
     if (just) L.ensureCard(pairs, just, D.draftGuarantee, unit, rng);
-    for(const p of pairs){
+    L.noTwoRisks(pairs, deck, card, rng);
+    const MIL={n:0};
+    for(let pi=0;pi<pairs.length;pi++){ const p=pairs[pi];
       let pick;
-      if(person){ if(rng()<0.2) pick=p[rng()<0.5?0:1]; else { const nv=need(st, fog, true), hid=st.enemy.some((c,i)=>c&&!fog[i]); const pv=id=>{const c=card(id); const v=nv[c.unit]-(hid?0:0); return v + gval(c,army);}; pick=pv(p[0])>=pv(p[1])?p[0]:p[1]; } }
-      else if(!careless){ const sc=id=>{const c=card(id); const have=army[c.unit]*W[c.unit]; return gval(c,army)*W[c.unit]*(nd[c.unit]>have?2:1)+(nd[c.unit]>0?0.5:0);}; pick=sc(p[0])>=sc(p[1])?p[0]:p[1]; }
+      if(person){ if(rng()<0.2) pick=p[rng()<0.5?0:1]; else { const nv=need(st, fog, true), hid=st.enemy.some((c,i)=>c&&!fog[i]); const pv=id=>{const c=card(id); const v=nv[gu(c,army)]-(hid?0:0); return v + gval(c,army,pi);}; pick=pv(p[0])>=pv(p[1])?p[0]:p[1]; } }
+      else if(!careless){ const sc=id=>{const c=card(id), u=gu(c,army); const have=army[u]*W[u]; return gval(c,army,pi)*W[u]*(nd[u]>have?2:1)+(nd[u]>0?0.5:0);}; pick=sc(p[0])>=sc(p[1])?p[0]:p[1]; }
       else pick=p[rng()<0.5?0:1];
-      army=takeGate(army, card(pick), rng);
+      army=takeGate(army, card(pick), rng, pi, MIL);
     }
+    // militia: in the Infantry block for this battle only
+    const fight = MIL.n ? L.addUnits(army, 'inf', MIL.n) : army;
     let slots, pn='auto';
-    out.sizes.push(L.armyTotal(army));
-    if(person){ const deep=L.stageDeep(st,s); slots=L.markerLine(army, st.enemy, {res, deep:false, maxSplits:0});
+    out.sizes.push(L.armyTotal(fight));
+    if(person){ const deep=L.stageDeep(st,s); slots=L.markerLine(fight, st.enemy, {res, deep:false, maxSplits:0});
       if(deep && rng()<0.5){ const sg=L.suggestLine(slots, st.enemy, res, null, st.enemyReserve); if(sg.ops.length) out.changed=(out.changed||0)+1; slots=sg.slots; out.lastSug=sg.ops.length>0; } else out.lastSug=false;
       slots=slots.map(p=>p?{type:p.type,n:p.n}:null); pn = res ? 'need3' : 'auto'; }
-    else if(!careless){ const b=bestLine(army, st, s, seed*31+s*1009, res, smart); slots=b.s; pn=b.pn; }
-    else slots = slotsOf(s===0 ? ['cav','art','inf'] : res ? ['inf','cav',null,'art'] : ['inf','cav','art'], army, res);
+    else if(!careless){ const b=bestLine(fight, st, s, seed*31+s*1009, res, smart); slots=b.s; pn=b.pn; }
+    else slots = slotsOf(s===0 ? ['cav','art','inf'] : res ? ['inf','cav',null,'art'] : ['inf','cav','art'], fight, res);
     if (L.stageDeep(st,s)) out.used.push({ split: TYPES.some(t=>slots.filter(q=>q&&q.type===t).length>1), stack: slots.slice(4).some(q=>q) });
     const before=Object.assign({},army);
     REARLANE = rearLane(st);
-    const r=L.simulateSides(sideOf(slots), enemyOf(st), rng, geomFor(s), Object.assign({reserve:res, keep:true, mods:MODS}, pol(pn)));
+    const r=L.simulateSides(sideOf(slots), enemyOf(st), rng, geomFor(s), Object.assign({reserve:res, keep:true, mods:MODS, emods:EMODS, militia:MIL.n}, pol(pn)));
     const rep=L.battleReport(r.b, D.stragglers);
     // check: the report's losses equal the simulation's counted deaths (per type), and its start the army placed
-    out.chk.push(rep.rows.every(x=>x.lost===rep.deaths[x.type] || r.t>40) && rep.rows.every(x=>x.start===(before[x.type]||0)) ? 0 : 1);
+    out.chk.push(rep.rows.every(x=>x.lost+(x.type==='inf'?rep.mil.lost:0)===rep.deaths[x.type] || r.t>40) && rep.rows.every(x=>x.start===(before[x.type]||0)) && rep.mil.start===MIL.n ? 0 : 1);
+    out.milS=(out.milS||0)+rep.mil.start;
     r.b=null;
     if (L.stageDeep(st,s)) { out.used[out.used.length-1].pol=pn; out.used[out.used.length-1].sug=!!(person&&out.lastSug); out.used[out.used.length-1].won=r.winner===0; out.used[out.used.length-1].s=s; }
     out.log.push(`S${s+1} ${before.inf}/${before.cav}/${before.art} [${key(slots)}]${res?':'+pn:''} ->${r.winner===0?'W':'L'} ${r.army.inf}/${r.army.cav}/${r.army.art} ${r.t.toFixed(1)}s "${r.reason}"`);
@@ -106,10 +120,13 @@ function play(cfg, seed){
     army=L.armyAfter(rep);   // stragglers return (half the men lost, per type)
     if(rng()<0.5) army=L.addUnits(army,'inf',D.quizBonus);
     if(s<D.stages.length-1){
-      fog=fogFor(s+1); resHidden=!!(D.stages[s+1].fog && D.stages[s+1].enemyReserve);
-      const offer=TYPES.map(t=>{const pool=D.draftPool.map(card).filter(c=>c.unit===t); return pool[Math.floor(rng()*pool.length)].id;});
+      fog=fogFor(s+1); resHidden=!!(D.stages[s+1].fog && D.stages[s+1].enemyReserve && !D.noFog);
+      const few=L.fewestType(army);
+      const offer=TYPES.map(t=>{const pool=D.draftPool.map(card).filter(c=>c.unit===t || (c.unit==='any' && t===few)); return pool[Math.floor(rng()*pool.length)].id;});
       let pick=offer[Math.floor(rng()*3)];
-      if(!careless){ const n2=need(D.stages[s+1], fog, resHidden); pick=offer.slice().sort((a,b)=>(n2[card(b).unit]*gval(card(b),army)*W[card(b).unit]/(1+army[card(b).unit]*W[card(b).unit]/20))-(n2[card(a).unit]*gval(card(a),army)*W[card(a).unit]/(1+army[card(a).unit]*W[card(a).unit]/20)))[0]; }
+      // a draft card's worth: a muster gate is valued as if taken mid-street (3 gates passed)
+      const dv=id=>{const c=card(id), u=gu(c,army); return n2[u]*gval(c,army,3)*W[u]/(1+army[u]*W[u]/20);};
+      var n2; if(!careless){ n2=need(D.stages[s+1], fog, resHidden); pick=offer.slice().sort((a,b)=>dv(b)-dv(a))[0]; }
       deck.push(pick); just=pick;
     }
   }

@@ -86,7 +86,56 @@ var FP_DATA = {
     { id: 'risk-art', set: 'risk', name: 'Captured Guns', kind: 'risk', odds: [2, 3], unit: 'art', value: 6, lose: 2, draft: true, text: 'Seize their guns, or lose ours' },
     { id: 'mult-inf', set: 'mult', name: 'Call to Arms', kind: 'mult', factor: 2, cap: 12, unit: 'inf', draft: true, text: 'The whole county turns out' },
     { id: 'mult-cav', set: 'mult', name: 'Remount Depot', kind: 'mult', factor: 2, cap: 8, unit: 'cav', draft: true, text: 'A fresh horse for every rider' },
-    { id: 'mult-art', set: 'mult', name: 'Gun Foundry', kind: 'mult', factor: 2, cap: 5, unit: 'art', draft: true, text: 'A second gun for every crew' }
+    { id: 'mult-art', set: 'mult', name: 'Gun Foundry', kind: 'mult', factor: 2, cap: 5, unit: 'art', draft: true, text: 'A second gun for every crew' },
+    // ---- the tier-2 campaigns and Yorktown (2026-12-09). New kinds: rally (unit 'any': the fewest type when passed),
+    // muster (+per for every gate already passed on this place), militia (+value Infantry for ONE battle)
+    // Stony Point: a small picked force, Infantry-heavy; rally gates fill what it lacks
+    { id: 'stp-light', set: 'stonypoint', name: 'Light Infantry', unit: 'inf', value: 4, text: 'Picked men from every regiment' },
+    { id: 'stp-pioneers', set: 'stonypoint', name: 'Pioneers', unit: 'inf', value: 3, text: 'Axemen for the abatis' },
+    { id: 'stp-horse', set: 'stonypoint', name: 'Road Patrol', unit: 'cav', value: 2, text: 'Riders hold the roads' },
+    { id: 'stp-gun', set: 'stonypoint', name: 'Field Piece', unit: 'art', value: 1, text: 'A gun hauled up behind' },
+    { id: 'stp-rally', set: 'stonypoint', name: 'Fall In', kind: 'rally', unit: 'any', value: 3, text: 'Stragglers find their places' },
+    { id: 'stp-rally2', set: 'stonypoint', name: 'Forlorn Hope', kind: 'rally', unit: 'any', value: 4, text: 'Volunteers step forward' },
+    { id: 'stp-wayne', set: 'stonypoint', name: "Wayne's Column", unit: 'inf', value: 7, draft: true, text: 'Unloaded muskets, fixed bayonets' },
+    { id: 'stp-lee', set: 'stonypoint', name: "Lee's Light Horse", unit: 'cav', value: 4, draft: true, text: 'Scouts who found the way in' },
+    { id: 'stp-guns', set: 'stonypoint', name: 'Guns on the Point', unit: 'art', value: 3, draft: true, text: 'Their guns turned on them' },
+    // Marion: a small fast band, Cavalry-heavy; muster gates grow as the band moves
+    { id: 'mar-partisans', set: 'marion', name: 'Partisans', unit: 'inf', value: 3, text: 'Farmers with their own rifles' },
+    { id: 'mar-riflemen', set: 'marion', name: 'Swamp Riflemen', unit: 'inf', value: 4, text: 'Men who know the creeks' },
+    { id: 'mar-riders', set: 'marion', name: 'Night Riders', unit: 'cav', value: 2, text: 'A raid at first light' },
+    { id: 'mar-horse', set: 'marion', name: "Marion's Horse", unit: 'cav', value: 3, text: 'Mounted on swamp ponies' },
+    { id: 'mar-swivel', set: 'marion', name: 'Swivel Gun', unit: 'art', value: 1, text: 'A light gun on a flatboat' },
+    { id: 'mar-muster', set: 'marion', name: 'Muster at the Ford', kind: 'muster', unit: 'cav', per: 2, text: 'Riders come in as word spreads' },
+    { id: 'mar-muster-inf', set: 'marion', name: 'Word in the Swamp', kind: 'muster', unit: 'inf', per: 2, text: 'More men at every halt' },
+    { id: 'mar-fox', set: 'marion', name: "The Swamp Fox's Troop", unit: 'cav', value: 5, draft: true, text: 'Marion rides with them' },
+    { id: 'mar-township', set: 'marion', name: 'Williamsburg Township', unit: 'inf', value: 6, draft: true, text: 'The township turns out' },
+    { id: 'mar-captured', set: 'marion', name: 'Captured Gun', unit: 'art', value: 3, draft: true, text: 'Taken from a Loyalist post' },
+    // Cowpens and the Carolinas: a balanced army; militia gates (one battle only)
+    { id: 'cow-continentals', set: 'cowpens', name: 'Continentals', unit: 'inf', value: 4, text: 'Maryland and Delaware men' },
+    { id: 'cow-riflemen', set: 'cowpens', name: 'Backcountry Rifles', unit: 'inf', value: 3, text: 'Over-mountain men' },
+    { id: 'cow-dragoons', set: 'cowpens', name: "Washington's Dragoons", unit: 'cav', value: 3, text: 'William Washington\u2019s horse' },
+    { id: 'cow-horse', set: 'cowpens', name: 'Mounted Rifles', unit: 'cav', value: 2, text: 'Riders from the hills' },
+    { id: 'cow-gun', set: 'cowpens', name: 'Grasshopper Gun', unit: 'art', value: 1, text: 'A light gun on legs' },
+    { id: 'cow-guns', set: 'cowpens', name: 'Field Guns', unit: 'art', value: 2, text: 'Guns from Greene\u2019s army' },
+    { id: 'cow-militia', set: 'cowpens', name: "Pickens's Militia", kind: 'militia', unit: 'inf', value: 8, text: 'Two volleys, then home' },
+    { id: 'cow-marylanders', set: 'cowpens', name: 'Maryland Line', unit: 'inf', value: 7, draft: true, text: 'The best foot in the army' },
+    { id: 'cow-horse-draft', set: 'cowpens', name: 'Legion Horse', unit: 'cav', value: 5, draft: true, text: 'Lee\u2019s Legion rides south' },
+    { id: 'cow-greene', set: 'cowpens', name: "Greene's Guns", unit: 'art', value: 3, draft: true, text: 'Guns that kept retreating, and coming back' },
+    // Yorktown: the largest army; French allies as plain gates with French names; every kind can appear
+    { id: 'yor-continentals', set: 'yorktown', name: 'Continental Line', unit: 'inf', value: 4, text: 'Veterans of six years' },
+    { id: 'yor-sappers', set: 'yorktown', name: 'Sappers and Miners', unit: 'inf', value: 3, text: 'Men who dig the parallels' },
+    { id: 'yor-lauzun', set: 'yorktown', name: "Lauzun's Legion", unit: 'cav', value: 3, french: true, text: 'French hussars in blue' },
+    { id: 'yor-gunners', set: 'yorktown', name: 'French Gunners', unit: 'art', value: 2, french: true, text: 'Gunners of the Auxonne regiment' },
+    { id: 'yor-virginia', set: 'yorktown', name: 'Virginia Militia', kind: 'militia', unit: 'inf', value: 8, text: 'Nelson\u2019s men, for one battle' },
+    { id: 'yor-rally', set: 'yorktown', name: 'Into the Trenches', kind: 'rally', unit: 'any', value: 3, text: 'Every gap filled' },
+    { id: 'yor-regulars', set: 'yorktown', name: 'French Regulars', unit: 'inf', value: 8, french: true, draft: true, text: 'Rochambeau\u2019s regiments march in' },
+    { id: 'yor-hussars', set: 'yorktown', name: 'French Hussars', unit: 'cav', value: 5, french: true, draft: true, text: 'Lauzun\u2019s whole legion' },
+    { id: 'yor-siege', set: 'yorktown', name: 'French Siege Guns', unit: 'art', value: 4, french: true, draft: true, text: 'Heavy guns landed from the fleet' },
+    // the new kinds' own draft cards (as the trade / risk / mult ones above)
+    { id: 'rally-5', set: 'rally', name: 'Rally Point', kind: 'rally', unit: 'any', value: 5, draft: true, text: 'The drum calls every man to his place' },
+    { id: 'muster-inf', set: 'muster', name: 'Muster Drum', kind: 'muster', unit: 'inf', per: 2, draft: true, text: 'More men at every village' },
+    { id: 'muster-cav', set: 'muster', name: 'Muster of Horse', kind: 'muster', unit: 'cav', per: 2, draft: true, text: 'Riders gather on the march' },
+    { id: 'militia-inf', set: 'militia', name: 'County Militia', kind: 'militia', unit: 'inf', value: 12, draft: true, text: 'They stand for one fight' }
   ],
 
   starterDeck: [
@@ -135,13 +184,14 @@ var FP_DATA = {
   // mods (battle, FP_LOGIC.stepBattle): infHit / infVsCav / cavVsArt multiply hit chances, infReload / artReload multiply
   // reload times, ballKills adds men a cannon ball goes through. stragglers / scoutCost / startAdd change those numbers.
   upgrades: [
-    { id: 'powder', name: 'Better powder', text: 'Muskets and cannons hit 10% harder', mods: { infHit: 1.1, artReload: 0.9 } },
-    { id: 'cartridges', name: 'Paper cartridges', text: 'Infantry fire 15% faster', mods: { infReload: 0.85 } },
-    { id: 'bayonet', name: 'Bayonet drill', text: 'Infantry hit Cavalry 20% more often', mods: { infVsCav: 1.2 } },
-    { id: 'grapeshot', name: 'Grapeshot', text: 'Each cannon ball goes through one more man', mods: { ballKills: 1 } },
-    { id: 'sabres', name: 'Sabres and remounts', text: 'Cavalry hit Cannons 30% more often', mods: { cavVsArt: 1.3 } },
-    { id: 'surgeon', name: "Surgeon's wagon", text: 'Stragglers: 65% come back, not 50%', stragglers: 0.65 },
-    { id: 'scouts', name: 'Scouts', text: 'Scouting costs 1 soldier, not 2', scoutCost: 1 },
+    // rebalanced 2026-12-09 (bots: each alone worth about the same, any three about 40-50% on an early campaign)
+    { id: 'powder', name: 'Better powder', text: 'Muskets hit 8% more often; cannons fire 8% faster', mods: { infHit: 1.08, artReload: 0.92 } },
+    { id: 'cartridges', name: 'Paper cartridges', text: 'Infantry fire 25% faster', mods: { infReload: 0.75 } },
+    { id: 'bayonet', name: 'Bayonet drill', text: 'Infantry hit Cavalry 30% more often', mods: { infVsCav: 1.3 } },
+    { id: 'grapeshot', name: 'Grapeshot', text: 'Each cannon ball goes through three more men', mods: { ballKills: 3 } },
+    { id: 'sabres', name: 'Sabres and remounts', text: 'Cavalry strike 50% more often', mods: { cavHit: 1.5 } },
+    { id: 'surgeon', name: "Surgeon's wagon", text: 'Stragglers: 60% come back, not 50%', stragglers: 0.6 },
+    { id: 'scouts', name: 'Scouts', text: 'Scouting costs nobody, and every campaign starts with +5 Cavalry', scoutCost: 0, startAdd: { cav: 5 } },
     { id: 'sergeant', name: 'Recruiting sergeant', text: 'Every campaign starts with +4 Infantry', startAdd: { inf: 4 } }
   ],
   upgradePick: 3,     // cards offered after a campaign win
@@ -150,7 +200,10 @@ var FP_DATA = {
   gateKinds: {
     trade: { name: 'Trade', plural: 'Trade gates', caption: 'Trade gate: lose the troops below, gain those above' },
     risk: { name: 'Risk', plural: 'Risk gates', caption: 'Risk gate: 2 in 3 it pays, 1 in 3 you lose some' },
-    mult: { name: 'Multiplier', plural: 'Multiplier gates', caption: 'x2 gate: doubles that troop, up to the cap' }
+    mult: { name: 'Multiplier', plural: 'Multiplier gates', caption: 'x2 gate: doubles that troop, up to the cap' },
+    rally: { name: 'Rally', plural: 'Rally gates', caption: 'Rally gate: adds to your fewest troop type' },
+    muster: { name: 'Muster', plural: 'Muster gates', caption: 'Muster gate: +2 for every gate passed here' },
+    militia: { name: 'Militia', plural: 'Militia gates', caption: 'Militia gate: they fight one battle, then go home' }
   },
 
   // ---------- CAMPAIGNS: the map. Williamsburg is the tutorial and points at the data above (stages: null = the
@@ -219,11 +272,11 @@ FP_DATA.campaigns = [
       { id: 'boston-1', name: 'Boston, place 1', gatePairs: 5, reserve: true, deep: true,
         enemy: [{ type: 'inf', n: 10 }, null, { type: 'cav', n: 3 }], enemyReserve: { type: 'art', n: 2 } },
       { id: 'boston-2', name: 'Boston, place 2', gatePairs: 6, reserve: true, deep: true,
-        enemy: [{ type: 'inf', n: 12 }, { type: 'cav', n: 5 }, null], enemyReserve: { type: 'art', n: 3 } },
+        enemy: [{ type: 'inf', n: 11 }, { type: 'cav', n: 4 }, null], enemyReserve: { type: 'art', n: 2 } },   // eased 2026-12-09
       { id: 'boston-3', name: 'Boston, place 3', gatePairs: 6, reserve: true, deep: true, fog: true, shown: 1,
-        enemy: [{ type: 'art', n: 5 }, { type: 'inf', n: 24 }, null], enemyReserve: { type: 'cav', n: 8 } },
+        enemy: [{ type: 'art', n: 5 }, { type: 'inf', n: 21 }, null], enemyReserve: { type: 'cav', n: 6 } },   // eased 2026-12-09
       { id: 'boston-4', name: 'Boston, place 4', gatePairs: 6, reserve: true, deep: true, fog: true, shown: 0,
-        enemy: [{ type: 'inf', n: 16 }, { parts: [{ type: 'inf', n: 16 }, { type: 'art', n: 5 }] }, { type: 'cav', n: 11 }] },
+        enemy: [{ type: 'inf', n: 15 }, { parts: [{ type: 'inf', n: 15 }, { type: 'art', n: 5 }] }, { type: 'cav', n: 11 }] },   // eased 2026-12-09 (was a wall)
       { id: 'boston-5', name: 'Boston, place 5', gatePairs: 7, reserve: true, deep: true, fog: true, shown: 2,
         enemy: [{ type: 'cav', n: 12 }, { type: 'inf', n: 46 }, { type: 'art', n: 8 }], enemyReserve: { type: 'cav', n: 12 } },
       { id: 'boston-6', name: 'Boston, place 6', gatePairs: 7, reserve: true, deep: true, fog: true, shown: 1,
@@ -247,7 +300,7 @@ FP_DATA.campaigns = [
       { id: 'trenton-4', name: 'Trenton, place 4', gatePairs: 5, reserve: true, deep: true, fog: true, shown: 2,
         enemy: [{ parts: [{ type: 'inf', n: 12 }, { type: 'art', n: 4 }] }, { type: 'cav', n: 14 }, { parts: [{ type: 'inf', n: 12 }, { type: 'art', n: 4 }] }] },
       { id: 'trenton-5', name: 'Trenton, place 5', gatePairs: 6, reserve: true, deep: true, fog: true, shown: 0,
-        enemy: [{ type: 'art', n: 9 }, { parts: [{ type: 'inf', n: 38 }, { type: 'art', n: 9 }] }, { type: 'cav', n: 16 }], enemyReserve: { type: 'cav', n: 16 } },
+        enemy: [{ type: 'art', n: 9 }, { parts: [{ type: 'inf', n: 35 }, { type: 'art', n: 8 }] }, { type: 'cav', n: 15 }], enemyReserve: { type: 'cav', n: 15 } },   // eased 2026-12-09
       { id: 'trenton-6', name: 'Trenton, place 6', gatePairs: 6, reserve: true, deep: true, fog: true, shown: 1,
         enemy: [{ parts: [{ type: 'inf', n: 26 }, { type: 'art', n: 8 }] }, { type: 'cav', n: 30 }, { parts: [{ type: 'inf', n: 26 }, { type: 'art', n: 8 }] }] }
     ] },
@@ -265,23 +318,108 @@ FP_DATA.campaigns = [
       { id: 'saratoga-2', name: 'Saratoga, place 2', gatePairs: 6, reserve: true, deep: true,
         enemy: [{ type: 'cav', n: 10 }, { type: 'inf', n: 24 }, null], enemyReserve: { type: 'art', n: 5 } },
       { id: 'saratoga-3', name: 'Saratoga, place 3', gatePairs: 6, reserve: true, deep: true, fog: true, shown: 0,
-        enemy: [{ type: 'inf', n: 30 }, null, { type: 'art', n: 7 }], enemyReserve: { type: 'cav', n: 14 } },
+        enemy: [{ type: 'inf', n: 28 }, null, { type: 'art', n: 7 }], enemyReserve: { type: 'cav', n: 13 } },   // eased 2026-12-09
       { id: 'saratoga-4', name: 'Saratoga, place 4', gatePairs: 6, reserve: true, deep: true, fog: true, shown: 1,
         enemy: [{ type: 'art', n: 11 }, { type: 'inf', n: 44 }, null], enemyReserve: { type: 'cav', n: 24 } },
       { id: 'saratoga-5', name: 'Saratoga, place 5', gatePairs: 7, reserve: true, deep: true, fog: true, shown: 2,
-        enemy: [{ type: 'inf', n: 36 }, { parts: [{ type: 'inf', n: 36 }, { type: 'art', n: 12 }] }, { type: 'cav', n: 20 }], enemyReserve: { type: 'cav', n: 20 } },
+        enemy: [{ type: 'inf', n: 33 }, { parts: [{ type: 'inf', n: 33 }, { type: 'art', n: 11 }] }, { type: 'cav', n: 18 }], enemyReserve: { type: 'cav', n: 18 } },   // eased 2026-12-09
       { id: 'saratoga-6', name: 'Saratoga, place 6', gatePairs: 7, reserve: true, deep: true, fog: true, shown: 1,
-        enemy: [{ parts: [{ type: 'inf', n: 36 }, { type: 'art', n: 13 }] }, { type: 'cav', n: 26 }, { parts: [{ type: 'inf', n: 36 }, { type: 'art', n: 13 }] }],
-        enemyReserve: { type: 'cav', n: 26 } }
+        enemy: [{ parts: [{ type: 'inf', n: 34 }, { type: 'art', n: 12 }] }, { type: 'cav', n: 24 }, { parts: [{ type: 'inf', n: 34 }, { type: 'art', n: 12 }] }],
+        enemyReserve: { type: 'cav', n: 24 } }   // eased 2026-12-09
     ] },
-  // the mid-to-late tier and the finale: on the map, "to come"
-  { id: 'stonypoint', name: 'Stony Point', years: '1779', tier: 2, opens: ['boston', 'trenton', 'saratoga'], playable: false,
-    flavour: 'A night assault with the bayonet on the Hudson.', map: { x: 0.30, y: 0.34 } },
-  { id: 'marion', name: 'Marion in the swamps', short: 'Marion', years: '1780-81', tier: 2, opens: ['boston', 'trenton', 'saratoga'], playable: false,
-    flavour: 'The Swamp Fox strikes and is gone.', map: { x: 0.68, y: 0.88 } },
-  { id: 'cowpens', name: 'Cowpens and the Carolinas', short: 'Cowpens', years: '1781', tier: 2, opens: ['boston', 'trenton', 'saratoga'], playable: false,
-    flavour: 'Morgan’s line in the back country.', map: { x: 0.26, y: 0.88 } },
-  { id: 'yorktown', name: 'Yorktown', years: '1781', tier: 3, opens: ['stonypoint', 'marion', 'cowpens'], playable: false,
-    flavour: 'The last siege, with the French at our side.', map: { x: 0.80, y: 0.60 } }
+  // ---- the mid-to-late tier (opens when the three early campaigns are won; any order) and the finale ----
+  // enemyUpgrades: the enemy's own upgrades from the same list (battle numbers only), shown beside "their line"
+  { id: 'stonypoint', name: 'Stony Point', years: '1779', tier: 2, opens: ['boston', 'trenton', 'saratoga'], playable: true,
+    theme: 'stonypoint', stageWord: 'Place', crierBand: 'Stony Point, 1779', heldLine: 'Stony Point is taken',
+    flavour: 'A night assault with the bayonet on the Hudson.',
+    startArmy: { inf: 16, cav: 2, art: 0 }, featured: 'rally', enemyUpgrades: ['grapeshot'], map: { x: 0.30, y: 0.34 },
+    starterDeck: ['stp-light', 'stp-pioneers', 'stp-horse', 'stp-gun', 'stp-rally', 'stp-rally2', 'stp-light'],
+    tunes: ['whiteCockade', 'roadToBoston', 'welcomeHereAgain', 'successfulCampaign', 'whiteCockade', 'yankeeDoodle'],
+    minIntensity: [0, 0, 0, 0, 1, 0],
+    // a fort garrison: Cannons in most lanes
+    stages: [
+      { id: 'stonypoint-1', name: 'Stony Point, place 1', gatePairs: 5, reserve: true, deep: true,
+        enemy: [{ type: 'art', n: 3 }, { type: 'inf', n: 12 }, null], enemyReserve: { type: 'cav', n: 5 } },
+      { id: 'stonypoint-2', name: 'Stony Point, place 2', gatePairs: 6, reserve: true, deep: true,
+        enemy: [{ type: 'art', n: 5 }, { type: 'inf', n: 20 }, { type: 'cav', n: 8 }] },
+      { id: 'stonypoint-3', name: 'Stony Point, place 3', gatePairs: 6, reserve: true, deep: true, fog: true, shown: 1,
+        enemy: [{ type: 'art', n: 7 }, { parts: [{ type: 'inf', n: 22 }, { type: 'art', n: 4 }] }, { type: 'cav', n: 10 }], enemyReserve: { type: 'inf', n: 10 } },
+      { id: 'stonypoint-4', name: 'Stony Point, place 4', gatePairs: 6, reserve: true, deep: true, fog: true, shown: 0,
+        enemy: [{ parts: [{ type: 'inf', n: 24 }, { type: 'art', n: 6 }] }, { type: 'art', n: 10 }, { type: 'cav', n: 18 }], enemyReserve: { type: 'inf', n: 18 } },
+      { id: 'stonypoint-5', name: 'Stony Point, place 5', gatePairs: 7, reserve: true, deep: true, fog: true, shown: 2,
+        enemy: [{ type: 'art', n: 14 }, { parts: [{ type: 'inf', n: 40 }, { type: 'art', n: 11 }] }, { type: 'cav', n: 22 }], enemyReserve: { type: 'cav', n: 20 } },
+      { id: 'stonypoint-6', name: 'Stony Point, place 6', gatePairs: 7, reserve: true, deep: true, fog: true, shown: 1,
+        enemy: [{ parts: [{ type: 'inf', n: 36 }, { type: 'art', n: 13 }] }, { type: 'art', n: 15 }, { parts: [{ type: 'inf', n: 36 }, { type: 'art', n: 13 }] }],
+        enemyReserve: { type: 'cav', n: 30 } }
+    ] },
+  { id: 'marion', name: 'Marion in the swamps', short: 'Marion', years: '1780-81', tier: 2, opens: ['boston', 'trenton', 'saratoga'], playable: true,
+    theme: 'marion', stageWord: 'Place', crierBand: 'The Low Country, 1780', heldLine: 'The low country is ours',
+    flavour: 'The Swamp Fox strikes and is gone.',
+    startArmy: { inf: 5, cav: 9, art: 1 }, featured: 'muster', enemyUpgrades: ['sabres'], map: { x: 0.68, y: 0.88 }, pace: 0.85,
+    starterDeck: ['mar-partisans', 'mar-riflemen', 'mar-riders', 'mar-horse', 'mar-swivel', 'mar-muster', 'mar-muster-inf'],
+    tunes: ['welcomeHereAgain', 'whiteCockade', 'yankeeDoodle', 'roadToBoston', 'welcomeHereAgain', 'successfulCampaign'],
+    minIntensity: [0, 0, 0, 0, 1, 0],
+    // mixed detachments, Tarleton's style of dragoons prominent; short places
+    stages: [
+      { id: 'marion-1', name: 'Marion, place 1', gatePairs: 4, reserve: true, deep: true,
+        enemy: [{ type: 'cav', n: 6 }, { type: 'inf', n: 8 }, null], enemyReserve: { type: 'art', n: 2 } },
+      { id: 'marion-2', name: 'Marion, place 2', gatePairs: 5, reserve: true, deep: true,
+        enemy: [{ type: 'inf', n: 12 }, { type: 'cav', n: 10 }, { type: 'art', n: 3 }] },
+      { id: 'marion-3', name: 'Marion, place 3', gatePairs: 5, reserve: true, deep: true, fog: true, shown: 1,
+        enemy: [{ type: 'art', n: 5 }, { type: 'cav', n: 18 }, { type: 'inf', n: 16 }], enemyReserve: { type: 'cav', n: 9 } },
+      { id: 'marion-4', name: 'Marion, place 4', gatePairs: 5, reserve: true, deep: true, fog: true, shown: 2,
+        enemy: [{ parts: [{ type: 'inf', n: 18 }, { type: 'art', n: 6 }] }, { type: 'cav', n: 16 }, { type: 'cav', n: 16 }], enemyReserve: { type: 'inf', n: 14 } },
+      { id: 'marion-5', name: 'Marion, place 5', gatePairs: 6, reserve: true, deep: true, fog: true, shown: 0,
+        enemy: [{ type: 'cav', n: 24 }, { parts: [{ type: 'inf', n: 36 }, { type: 'art', n: 10 }] }, { type: 'art', n: 10 }], enemyReserve: { type: 'cav', n: 24 } },
+      { id: 'marion-6', name: 'Marion, place 6', gatePairs: 6, reserve: true, deep: true, fog: true, shown: 1,
+        enemy: [{ parts: [{ type: 'inf', n: 32 }, { type: 'art', n: 10 }] }, { type: 'cav', n: 33 }, { parts: [{ type: 'inf', n: 32 }, { type: 'art', n: 10 }] }],
+        enemyReserve: { type: 'cav', n: 33 } }
+    ] },
+  { id: 'cowpens', name: 'Cowpens and the Carolinas', short: 'Cowpens', years: '1781', tier: 2, opens: ['boston', 'trenton', 'saratoga'], playable: true,
+    theme: 'cowpens', stageWord: 'Place', crierBand: 'The Carolinas, 1781', heldLine: 'The Carolinas are won back',
+    flavour: 'Morgan’s line in the back country.',
+    startArmy: { inf: 10, cav: 5, art: 3 }, featured: 'militia', enemyUpgrades: ['bayonet'], map: { x: 0.26, y: 0.88 },
+    starterDeck: ['cow-continentals', 'cow-riflemen', 'cow-dragoons', 'cow-horse', 'cow-gun', 'cow-guns', 'cow-militia'],
+    tunes: ['roadToBoston', 'yankeeDoodle', 'whiteCockade', 'successfulCampaign', 'roadToBoston', 'welcomeHereAgain'],
+    minIntensity: [0, 0, 0, 0, 1, 0],
+    // the strongest regular lines so far, every place with a full reserve
+    stages: [
+      { id: 'cowpens-1', name: 'Cowpens, place 1', gatePairs: 5, reserve: true, deep: true,
+        enemy: [{ type: 'inf', n: 14 }, null, { type: 'cav', n: 7 }], enemyReserve: { type: 'art', n: 3 } },
+      { id: 'cowpens-2', name: 'Cowpens, place 2', gatePairs: 6, reserve: true, deep: true,
+        enemy: [{ type: 'cav', n: 10 }, { type: 'inf', n: 22 }, null], enemyReserve: { type: 'art', n: 5 } },
+      { id: 'cowpens-3', name: 'Cowpens, place 3', gatePairs: 6, reserve: true, deep: true, fog: true, shown: 0,
+        enemy: [{ type: 'inf', n: 26 }, { type: 'art', n: 7 }, null], enemyReserve: { type: 'cav', n: 14 } },
+      { id: 'cowpens-4', name: 'Cowpens, place 4', gatePairs: 6, reserve: true, deep: true, fog: true, shown: 1,
+        enemy: [{ type: 'art', n: 8 }, { parts: [{ type: 'inf', n: 26 }, { type: 'art', n: 5 }] }, { type: 'cav', n: 12 }], enemyReserve: { type: 'cav', n: 12 } },
+      { id: 'cowpens-5', name: 'Cowpens, place 5', gatePairs: 7, reserve: true, deep: true, fog: true, shown: 2,
+        enemy: [{ type: 'inf', n: 30 }, { parts: [{ type: 'inf', n: 30 }, { type: 'art', n: 10 }] }, { type: 'cav', n: 19 }], enemyReserve: { type: 'cav', n: 19 } },
+      { id: 'cowpens-6', name: 'Cowpens, place 6', gatePairs: 7, reserve: true, deep: true, fog: true, shown: 1,
+        enemy: [{ parts: [{ type: 'inf', n: 34 }, { type: 'art', n: 12 }] }, { type: 'cav', n: 23 }, { parts: [{ type: 'inf', n: 34 }, { type: 'art', n: 12 }] }],
+        enemyReserve: { type: 'cav', n: 23 } }
+    ] },
+  { id: 'yorktown', name: 'Yorktown', years: '1781', tier: 3, opens: ['stonypoint', 'marion', 'cowpens'], playable: true, finale: true,
+    theme: 'yorktown', stageWord: 'Place', crierBand: 'Yorktown, 1781', heldLine: 'Cornwallis has surrendered',
+    flavour: 'The last siege, with the French at our side.',
+    startArmy: { inf: 22, cav: 8, art: 5 }, featured: null, enemyUpgrades: ['powder', 'grapeshot'], map: { x: 0.80, y: 0.60 },
+    starterDeck: ['yor-continentals', 'yor-sappers', 'yor-lauzun', 'yor-gunners', 'yor-virginia', 'yor-rally', 'yor-continentals'],
+    tunes: ['yankeeDoodle', 'roadToBoston', 'whiteCockade', 'welcomeHereAgain', 'successfulCampaign', 'chester'],
+    minIntensity: [0, 0, 0, 0, 1, 1],
+    // the largest lines in the game, every place with a reserve
+    stages: [
+      { id: 'yorktown-1', name: 'Yorktown, place 1', gatePairs: 5, reserve: true, deep: true,
+        enemy: [{ type: 'inf', n: 18 }, { type: 'art', n: 4 }, { type: 'cav', n: 8 }], enemyReserve: { type: 'inf', n: 8 } },
+      { id: 'yorktown-2', name: 'Yorktown, place 2', gatePairs: 6, reserve: true, deep: true,
+        enemy: [{ type: 'cav', n: 12 }, { parts: [{ type: 'inf', n: 24 }, { type: 'art', n: 5 }] }, null], enemyReserve: { type: 'cav', n: 10 } },
+      { id: 'yorktown-3', name: 'Yorktown, place 3', gatePairs: 6, reserve: true, deep: true, fog: true, shown: 1,
+        enemy: [{ type: 'art', n: 8 }, { parts: [{ type: 'inf', n: 30 }, { type: 'art', n: 6 }] }, { type: 'cav', n: 14 }], enemyReserve: { type: 'inf', n: 14 } },
+      { id: 'yorktown-4', name: 'Yorktown, place 4', gatePairs: 6, reserve: true, deep: true, fog: true, shown: 2,
+        enemy: [{ parts: [{ type: 'inf', n: 24 }, { type: 'art', n: 7 }] }, { type: 'cav', n: 18 }, { parts: [{ type: 'inf', n: 24 }, { type: 'art', n: 7 }] }], enemyReserve: { type: 'cav', n: 14 } },
+      { id: 'yorktown-5', name: 'Yorktown, place 5', gatePairs: 7, reserve: true, deep: true, fog: true, shown: 0,
+        enemy: [{ type: 'art', n: 14 }, { parts: [{ type: 'inf', n: 44 }, { type: 'art', n: 12 }] }, { type: 'cav', n: 26 }], enemyReserve: { type: 'cav', n: 26 } },
+      { id: 'yorktown-6', name: 'Yorktown, place 6', gatePairs: 7, reserve: true, deep: true, fog: true, shown: 1,
+        enemy: [{ parts: [{ type: 'inf', n: 36 }, { type: 'art', n: 12 }] }, { type: 'cav', n: 28 }, { parts: [{ type: 'inf', n: 36 }, { type: 'art', n: 12 }] }],
+        enemyReserve: { type: 'cav', n: 28 } }
+    ] }
 ];
 if (typeof module !== 'undefined') module.exports = FP_DATA;

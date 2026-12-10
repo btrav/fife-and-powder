@@ -260,6 +260,7 @@ var FP_LOGIC = (function () {
       u.tgt = -1; u.retgt = 0; u.moving = false; u.dieT = 0; u.arr = 0;
       u.rank = opts && opts.rear ? 1 : 0; u.orig = u.rank; u.flank = 0; u.from = lane;
       u.xr = opts && opts.xr ? opts.xr : 0; u.xt = opts && opts.xt ? opts.xt : type;   // drawing: rows of the rank in front
+      u.mil = 0;   // militia (one battle only): tagged after placing, see markMilitia
       u.ox = (b.rng() - 0.5) * 26; u.oy = (b.rng() - 0.5) * 14;
       if (type === 'inf') u.cd = BT.inf.reload * 0.75 + s.row * 0.09 + b.rng() * 0.06;   // volley in beats
       else if (type === 'art') u.cd = (opts && typeof opts.first === 'number') ? opts.first + b.rng() * 0.3
@@ -311,6 +312,7 @@ var FP_LOGIC = (function () {
       u.x = b.resX + u.hx; u.y = side ? b.yE - 230 - row * sp : b.resY + row * sp; u.by = u.y; u.sx = u.x; u.sy = u.y;
       u.tgt = -1; u.retgt = 0; u.moving = false; u.dieT = 0; u.arr = 0;
       u.rank = 0; u.orig = 2; u.flank = 0; u.from = 3; u.xr = 0; u.xt = type;
+      u.mil = 0;   // militia (one battle only): tagged after placing, see markMilitia
       u.ox = (b.rng() - 0.5) * 26; u.oy = (b.rng() - 0.5) * 14;
       u.cd = type === 'inf' ? BT.inf.reload * 0.5 + b.rng() * 0.1 : type === 'art' ? 0.8 + b.rng() * 0.6 : 0;
       placed++;
@@ -679,6 +681,7 @@ var FP_LOGIC = (function () {
           if (u.cd <= 0) {
             var MC = b.mods && b.mods[u.side], pc = C.hit[e.type] * ipk;
             if (MC && e.type === 'art' && MC.cavVsArt) pc *= MC.cavVsArt;
+            if (MC && MC.cavHit) pc *= MC.cavHit;
             if (rng() < pc) { damage(b, u, e, C.dmg[e.type]); addSlash(b, (u.x + e.x) / 2, (u.y + e.y) / 2); }
             u.cd = (C.reload + rng() * 0.1) * ipk;
           }
@@ -831,10 +834,11 @@ var FP_LOGIC = (function () {
     var b = makeBattle();
     if (opts.pace > 0) b.pace = opts.pace;
     resetBattle(b, geom, rng);
-    b.mods = opts.mods ? [opts.mods, null] : null;   // upgrades: the player's side only
+    b.mods = opts.mods || opts.emods ? [opts.mods || null, opts.emods || null] : null;   // upgrades: each side its own
     var SDT = 1 / (60 * b.pace);   // the game's step: one simulation step per 60 Hz frame
     placeEnemy(b, enemyOf(theirs));
     placeOurs(b, mine, !!opts.reserve);
+    if (opts.militia) markMilitia(b, opts.militia);
     var steps = 0, openLane = -1;
     for (var l = 0; l < 3; l++) if (b.hold[1][l] > 0) openLane = l;
     while (!b.over && steps < 5000 * b.pace) {
@@ -934,14 +938,26 @@ var FP_LOGIC = (function () {
   // battle the stragglers who rejoin before the next street: floor(lost * frac) (frac 0.5 = half). Enemy: started
   // and still standing. deaths[t] = soldiers of ours of type t the enemy killed (equals lost unless a 40 s
   // stalemate removed the loser's last men).
+  // Militia (the one-battle soldiers of a militia gate): n of our placed Infantry are tagged u.mil, spread evenly over
+  // every Infantry piece (front, rear, halves, reserve). They fight exactly like Infantry; the report counts them apart,
+  // they give no stragglers and they go home after the battle. Returns how many were tagged.
+  function markMilitia(b, n) {
+    var list = [], i;
+    for (i = 0; i < b.n; i++) { var u = b.units[i]; if (u.side === 0 && u.type === 'inf' && u.alive) list.push(u); }
+    n = Math.min(count(n), list.length);
+    for (i = 0; i < list.length; i++) list[i].mil = Math.floor((i + 1) * n / list.length) > Math.floor(i * n / list.length) ? 1 : 0;
+    return n;
+  }
   function battleReport(b, frac) {
     frac = typeof frac === 'number' ? frac : 0.5;
     var won = b.winner === 0, i, u;
-    var R = { won: won, rows: [], start: 0, now: 0, lost: 0, back: 0, enemyStart: 0, enemyLeft: 0, deaths: { inf: 0, cav: 0, art: 0 } };
+    var R = { won: won, rows: [], start: 0, now: 0, lost: 0, back: 0, enemyStart: 0, enemyLeft: 0, deaths: { inf: 0, cav: 0, art: 0 },
+              mil: { start: 0, now: 0, lost: 0 } };
     var st = { inf: 0, cav: 0, art: 0 }, nw = { inf: 0, cav: 0, art: 0 };
     for (i = 0; i < b.n; i++) {
       u = b.units[i];
-      if (u.side === 0) { st[u.type]++; if (u.alive && u.hp > 0) nw[u.type]++; }
+      if (u.side === 0 && u.mil) { R.mil.start++; if (u.alive && u.hp > 0) R.mil.now++; else R.mil.lost++; }
+      else if (u.side === 0) { st[u.type]++; if (u.alive && u.hp > 0) nw[u.type]++; }
       else { R.enemyStart++; if (u.alive && u.hp > 0) R.enemyLeft++; }
     }
     for (var a = 0; a < 3; a++) for (var v = 0; v < 3; v++) R.deaths[TYPE_OF[v]] += b.kills ? b.kills[1][a][v] : 0;
@@ -1303,7 +1319,7 @@ var FP_LOGIC = (function () {
     D.stages = camp && camp.stages ? camp.stages : B.stages;
     D.startArmy = camp && camp.startArmy ? camp.startArmy : B.startArmy;
     D.starterDeck = camp && camp.starterDeck ? camp.starterDeck : B.starterDeck;
-    D.stragglers = B.stragglers; D.scoutCost = B.scoutCost;
+    D.stragglers = B.stragglers; D.scoutCost = B.scoutCost; D.noFog = false;
     if (D.music) {
       D.music.streets = camp && camp.tunes ? camp.tunes : B.streets;
       D.music.streetMinIntensity = camp && camp.minIntensity ? camp.minIntensity : B.minI;
@@ -1312,6 +1328,9 @@ var FP_LOGIC = (function () {
     D.kindsOpen = kinds;
     D.upgradesOn = ups.slice();
     D.mods = upgradeMods(D, ups);
+    // the enemy's own upgrades (tier 2 and Yorktown): from the same list, battle numbers only
+    D.enemyUpgrades = camp && camp.enemyUpgrades ? camp.enemyUpgrades.slice() : [];
+    D.emods = upgradeMods(D, D.enemyUpgrades);
     // the upgrades that are numbers outside the battle
     var sa = {}, k;
     for (k in D.startArmy) if (Object.prototype.hasOwnProperty.call(D.startArmy, k)) sa[k] = D.startArmy[k];
@@ -1320,6 +1339,7 @@ var FP_LOGIC = (function () {
       if (!u) continue;
       if (u.stragglers) D.stragglers = u.stragglers;
       if (u.scoutCost !== undefined) D.scoutCost = u.scoutCost;
+      if (u.noFog) D.noFog = true;
       if (u.startAdd) for (k in u.startAdd) sa[k] = (sa[k] || 0) + u.startAdd[k];
     }
     if (ups.length) D.startArmy = sa;
@@ -1331,9 +1351,25 @@ var FP_LOGIC = (function () {
   // Gate kinds. plus (default): +value of unit. trade: pay `pay` of `from` for `value` of unit (pro rata if short; never
   // below zero). risk: odds [a, b] = a in b to gain `value`, else lose `lose` (not below zero). mult: unit times
   // `factor`, gaining at most `cap`. roll (risk only) is a number in [0, 1).
-  function gateResult(army, card, roll) {
-    var a = copyArmy(army), u = card.unit, k = card.kind || 'plus', before = a[u] || 0;
-    var out = { kind: k, unit: u, gained: 0, from: card.from || null, paid: 0, lost: 0, win: true, army: a };
+  // rally: +value to the fewest troop type (ties: Infantry, Cavalry, Cannons). muster: +per for every gate already passed
+  // on this place (passed = that count). militia: +value of unit for ONE battle: out.militia, the army is unchanged
+  // (the caller keeps them apart; they go home after the next battle).
+  function fewestType(army) {
+    var best = TYPE_OF[0];
+    for (var i = 1; i < 3; i++) if (((army && army[TYPE_OF[i]]) || 0) < ((army && army[best]) || 0)) best = TYPE_OF[i];
+    return best;
+  }
+  function gateValue(card, passed) {
+    var k = card.kind;
+    if (k === 'muster') return count(card.per || 2) * count(passed);
+    return count(card.value);
+  }
+  function gateUnit(card, army) { return card.kind === 'rally' ? fewestType(army) : card.unit; }
+  function gateResult(army, card, roll, passed) {
+    var k = card.kind || 'plus', u = gateUnit(card, army), a = copyArmy(army), before = a[u] || 0;
+    var out = { kind: k, unit: u, gained: 0, from: card.from || null, paid: 0, lost: 0, win: true, army: a, militia: 0 };
+    if (k === 'militia') { out.militia = count(card.value); out.gained = out.militia; return out; }
+    if (k === 'rally' || k === 'muster') { a = addUnits(a, u, gateValue(card, passed)); out.gained = Math.max(0, (a[u] || 0) - before); out.army = a; return out; }
     if (k === 'trade') {
       var have = a[card.from] || 0, paid = Math.min(have, count(card.pay));
       var got = paid >= card.pay ? count(card.value) : Math.round(count(card.value) * paid / Math.max(1, card.pay));
@@ -1352,8 +1388,11 @@ var FP_LOGIC = (function () {
     return out;
   }
   // expected { gain (of card.unit), cost (soldiers of card.from or of the unit lost) } for an army (bots, helpers)
-  function gateEV(army, card) {
+  function gateEV(army, card, passed) {
     var k = card.kind || 'plus', have = (army && army[card.unit]) || 0;
+    if (k === 'rally') return { gain: card.value, cost: 0, costType: null, unit: fewestType(army) };
+    if (k === 'muster') return { gain: gateValue(card, passed), cost: 0, costType: null };
+    if (k === 'militia') return { gain: card.value * 0.5, cost: 0, costType: null };   // one battle only: worth about half
     if (k === 'trade') { var h = (army && army[card.from]) || 0, p = Math.min(h, card.pay);
       return { gain: p >= card.pay ? card.value : Math.round(card.value * p / Math.max(1, card.pay)), cost: p, costType: card.from }; }
     if (k === 'risk') { var q = card.odds[0] / card.odds[1]; return { gain: q * card.value - (1 - q) * Math.min(have, card.lose), cost: 0, costType: null }; }
@@ -1371,7 +1410,27 @@ var FP_LOGIC = (function () {
                line: 'A risk gate: ' + o + ' +' + card.value + ' ' + u + ', ' + r + ' −' + card.lose }; }
     if (k === 'mult') return { big: 'x' + (card.factor || 2), small: 'up to +' + card.cap,
                                line: 'A x' + (card.factor || 2) + ' ' + u + ' gate (up to +' + card.cap + ')' };
-    return { big: '+' + card.value, small: '', line: 'A +' + card.value + ' ' + u + ' gate' };
+    if (k === 'rally') return { big: '+' + card.value, small: 'to your fewest',
+                                line: 'A rally gate: +' + card.value + ' to your fewest troop type' };
+    if (k === 'muster') return { big: '+' + (card.per || 2) + '/gate', small: '+' + (card.per || 2) + ' per gate passed',
+                                 line: 'A muster gate: +' + (card.per || 2) + ' ' + u + ' for every gate passed on this place' };
+    if (k === 'militia') return { big: '+' + card.value, small: 'one battle',
+                                  line: 'A militia gate: +' + card.value + ' ' + u + ', for one battle' };
+    return { big: '+' + card.value, small: '', line: 'A +' + card.value + ' ' + u + ' gate' + (card.french ? ' (French allies)' : '') };
+  }
+  // no row holds two risk gates: a pair dealt with two is given, in place of its second, a deck card that is not a risk
+  // gate and of another troop type (rng is only drawn when a pair needs it, so decks without risk gates deal as before)
+  function noTwoRisks(pairs, deck, cardOf, rng) {
+    if (typeof rng !== 'function') rng = Math.random;
+    for (var i = 0; i < pairs.length; i++) {
+      var A = cardOf(pairs[i][0]), B = cardOf(pairs[i][1]);
+      if (!A || !B || A.kind !== 'risk' || B.kind !== 'risk') continue;
+      var keep = A.id === B.id || rng() < 0.5 ? 0 : 1, K = keep ? B : A, pool = [];
+      for (var j = 0; j < deck.length; j++) { var c = cardOf(deck[j]); if (c && c.kind !== 'risk' && c.unit !== K.unit) pool.push(deck[j]); }
+      if (!pool.length) for (j = 0; j < deck.length; j++) { c = cardOf(deck[j]); if (c && c.kind !== 'risk') pool.push(deck[j]); }
+      if (pool.length) pairs[i][1 - keep] = pool[pickIndex(pool.length, rng)];
+    }
+    return pairs;
   }
   // which of the player's upgrades bore on a battle's deciding lane (for the reason line): names, or ''
   function upgradeNote(b, won, D, ids) {
@@ -1386,6 +1445,7 @@ var FP_LOGIC = (function () {
       if (m.infVsCav) n += K[0][1];
       if (m.artReload || m.ballKills) n += tot[2] * (m.ballKills ? K[2][0] / Math.max(1, tot[2]) : 1);
       if (m.cavVsArt) n += K[1][2];
+      if (m.cavHit) n += tot[1];
       var all = tot[0] + tot[1] + tot[2];
       if (n >= Math.max(6, 0.4 * all)) used.push({ name: u.name, n: n });
     }
@@ -1393,6 +1453,24 @@ var FP_LOGIC = (function () {
     return used.slice(0, 1).map(function (x) { return x.name; }).join('');
   }
 
+  // which of the ENEMY's upgrades bore on a battle (by their kills; for the reason line on a loss): a name, or ''
+  function enemyUpgradeNote(b, D, ids) {
+    if (!b || !b.kills || !ids || !ids.length) return '';
+    var K = b.kills[1], tot = [0, 0, 0], a, best = '', bn = 0;
+    for (a = 0; a < 3; a++) tot[a] = K[a][0] + K[a][1] + K[a][2];
+    for (var i = 0; i < ids.length; i++) {
+      var u = upgradeById(D, ids[i]);
+      if (!u || !u.mods) continue;
+      var m = u.mods, n = 0;
+      if (m.infHit || m.infReload) n += tot[0];
+      if (m.infVsCav) n += K[0][1];
+      if (m.artReload || m.ballKills) n += tot[2];
+      if (m.cavVsArt) n += K[1][2];
+      if (m.cavHit) n += tot[1];
+      if (n >= Math.max(5, 0.3 * (tot[0] + tot[1] + tot[2])) && n > bn) { bn = n; best = u.name; }
+    }
+    return best;
+  }
   var api = {
     battleReport: battleReport, armyAfter: armyAfter,
     cloneSlots: cloneSlots, normalizeSlots: normalizeSlots, swapSlotsPure: swapSlotsPure, splitDest: splitDest,
@@ -1429,7 +1507,8 @@ var FP_LOGIC = (function () {
     simulate: simulate,
     findCampaign: findCampaign, upgradeById: upgradeById, upgradeMods: upgradeMods, kindsFor: kindsFor,
     draftPoolOf: draftPoolOf, applyCampaign: applyCampaign, stageDeep: stageDeep, gateResult: gateResult, gateEV: gateEV,
-    gateWords: gateWords, upgradeNote: upgradeNote
+    gateWords: gateWords, upgradeNote: upgradeNote, markMilitia: markMilitia, fewestType: fewestType, gateValue: gateValue,
+    gateUnit: gateUnit, noTwoRisks: noTwoRisks, enemyUpgradeNote: enemyUpgradeNote
   };
   return api;
 })();

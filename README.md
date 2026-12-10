@@ -1,6 +1,6 @@
 # Fife & Powder
 
-A one-thumb mobile web game set in Revolutionary-era Williamsburg. March up a street under signboard gates
+A one-thumb mobile web game set in the American Revolution, from Williamsburg to Yorktown. March up a street under signboard gates
 gathering Infantry, Cavalry and Cannons, form your line in three lanes, fight a short real-time battle, add one
 more gate, and read the Town Crier. Ink-and-paper look, synthesized fife and drum. The whole game is one HTML file
 with no assets, so it can be published as a Claude artifact or hosted anywhere.
@@ -28,12 +28,29 @@ Open `game/dist/index.html` in a browser, ideally at phone size. Adding `#test` 
 ## Check
 
 ```
-node tools/bot.js 200 person     # person-like bot: full-run win rate should be about 20-25%
-node tools/bot.js 200 smart
+node tools/bot.js 300 person                       # Williamsburg: about 23% (unchanged since main)
+node tools/bot.js 300 person boston                # an early campaign, no upgrades: about 20-26%
+node tools/bot.js 300 person saratoga rand3        # randN: every run draws its own N of the eight upgrades
+node tools/bot.js 300 person cowpens rand4         # tier 2 opens trade / risk / multiplier gates by default (KINDS=...)
+node tools/bot.js 300 person yorktown rand7        # Yorktown: all six gate kinds
 node tools/bot.js 200 careless
 node music/check-tunes.js        # every bar of every tune adds up
 cd music && python3 build-test.py   # builds the listening page to music/dist/index.html
 ```
+
+## The game now (see docs/CURRENT-GAME.md for detail)
+
+- Williamsburg is the tutorial (plain gates only, no upgrades). Winning it opens the campaign map.
+- Eight campaigns on the map. Early tier: Boston (trade gates), Trenton and Princeton (risk gates), Saratoga
+  (multiplier gates), any order. Tier 2 opens when all three are won: Stony Point (rally gates), Marion in the swamps
+  (muster gates), Cowpens and the Carolinas (militia gates). Yorktown opens when tier 2 is won and ends the game with
+  a whole-war Victory sheet. Winning a campaign adds its gate kind to every other campaign (never Williamsburg).
+- Upgrades: one of three kept for good after each first win; tier-2 and Yorktown enemies carry upgrades of their own
+  from the same list, shown beside their line.
+- Progress is saved in localStorage under `fife-and-powder-progress-v1` (fields are only ever added). With storage
+  blocked the game still works for the session.
+- Dev sheet: "Dev" on the title or map: any campaign, any place, any upgrades, gate kinds, unlock all, reset.
+  `#test` unlocks everything and adds `__fpCampaign`, `__fpProgress`, `__fpLine`, `__fpFight`, `__fpOpens`.
 
 ## Rules of the house
 
