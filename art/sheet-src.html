@@ -79,6 +79,9 @@
   <div class="row" id="campRow2"></div>
   <h2>Tier 2 gate icons and the one-battle mark (v8)</h2>
   <canvas id="campIcons2"></canvas>
+  <h2>Icons, version 9: campaign roundels, historic plates, mode marks, state badges</h2>
+  <p class="note">One subject per roundel, one ring (no inner hairline), three levels of detail by size (under 30 px, 30-49, 50 and up). Shown at 22, 44 and 64 px on paper and on night ink, then the six historic plates with each medal, the three mode marks, and the won / locked badges on the ring line. See ART-DIRECTION.md, "Icons, version 9".</p>
+  <canvas id="icons9"></canvas>
 </div>
 <script>
 /*ASSETS*/
@@ -681,6 +684,17 @@ function hash(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - 
   gi.fillStyle = C.paperDk; gi.fillRect(40, 150, 1120, 34);
   ['-4 Infantry  +5 Cannons', '2 in 3: +9 Infantry', 'x2 Cavalry (up to +15)'].forEach(function (s2, i) { var k = ['trade', 'risk', 'multiplier'][i]; A.gateTypeIcon(gi, k, 60 + i * 300, 167, 14, { color: C.redDk }); txt(gi, s2, 74 + i * 300, 172, 15, C.ink, 'left', F); });
 })();
+  (function () {
+    var g = mk('icons9', 1200, 560), ids = A.PLACES, y = 10;
+    [22, 44, 64].forEach(function (sz) { ids.forEach(function (id, i) { A.vignette(g, id, 60 + i * 80 + (64 - sz) / 2, y, sz, sz); }); txt(g, sz + ' px', 30, y + sz / 2 + 4, 12, C.muted, 'center', F, true); y += sz + 10; });
+    g.fillStyle = '#2C3444'; g.fillRect(40, y, 650, 70); ids.forEach(function (id, i) { A.vignette(g, id, 60 + i * 80 + 21, y + 6, 22, 22); A.vignette(g, id, 60 + i * 80 + 10, y + 30, 36, 36, { won: i < 2, locked: i > 3 }); }); y += 84;
+    ids.forEach(function (id, i) { txt(g, id, 92 + i * 80, 8, 11, C.muted, 'center', F, true); });
+    A.BATTLES.forEach(function (id, i) { var bx = 720 + (i % 3) * 160, by = 10 + Math.floor(i / 3) * 140; A.battleIcon(g, id, bx, by, 60, 60); A.battleIcon(g, id, bx + 70, by + 4, 40, 40, { medal: ['bronze', 'silver', 'gold'][i % 3] }); A.battleIcon(g, id, bx + 70, by + 66, 40, 40, { medal: ['gold', 'bronze', 'silver'][i % 3] }); txt(g, id, bx + 30, by + 80, 11, C.muted, 'center', F, true); });
+    A.MODES.forEach(function (id, i) { A.modeIcon(g, id, 760 + i * 120, 340, 60); A.modeIcon(g, id, 810 + i * 120, 356, 28); txt(g, id, 775 + i * 120, 386, 12, C.muted, 'center', F, true); });
+    A.modeIcon(g, 'historic', 1140, 340, 50, { medal: 'gold' });
+    A.vignette(g, 'boston', 760, 420, 60, 60, { won: true }); A.vignette(g, 'saratoga', 860, 420, 60, 60, { locked: true }); A.vignette(g, 'trenton', 960, 420, 60, 60, { won: true, locked: true }); A.vignette(g, 'marion', 1060, 430, 40, 40, { won: true });
+    txt(g, 'won seal at 1:30, lock at 4:30 (on the ring line); locked = colour drained, never alpha-dimmed', 940, 520, 12, C.muted, 'center', F, true);
+  })();
 })();
 </script>
 </body>

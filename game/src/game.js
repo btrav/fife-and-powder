@@ -4786,7 +4786,12 @@
 
   // the map: the art kit's engraved chart with small seal markers at FP_ART.MAP_PLACES (nearest-marker tapping, labels
   // placed beside them), or (no art kit map) a plain four-row layout. The full vignette is on the place card.
-  var MARK = 22, mapMarks = [];
+  // v9 art (one ring, won/lock badges on the ring line): a 28 px roundel (about 25 px of picture inside its ring);
+  // the older kit keeps the 22 px seal inside the game's own ring.
+  var V9 = !!(ART && typeof ART.vignette === 'function' && typeof ART.stateMarkAt === 'function');
+  var MARK = V9 ? 28 : 22, mapMarks = [];
+  // the suggested next march (the only marker that pulses): the first open, unwon campaign in map order
+  function suggestedNext() { var C = campaigns(); for (var i = 0; i < C.length; i++) if (canMarch(C[i]) && !isWon(C[i].id)) return C[i].id; return null; }
   function mapLayout() {
     var hdr = 46, upH = 58, top = hdr, avail = H - hdr - upH, lf = floorText(13);
     var content = Math.max(avail, Math.round(W / 0.6 * 0.88));   // the chart stretches at most ~12%, else the map scrolls
@@ -4798,13 +4803,19 @@
     });
     // push apart markers that crowd (they stay within a few px of their place)
     for (var it = 0; it < 30; it++) for (var a = 0; a < P.length; a++) for (var b = a + 1; b < P.length; b++) {
-      var dx = P[b].x - P[a].x, dy = P[b].y - P[a].y, d = Math.sqrt(dx * dx + dy * dy) || 1, need = MARK + 8;
+      var dx = P[b].x - P[a].x, dy = P[b].y - P[a].y, d = Math.sqrt(dx * dx + dy * dy) || 1, need = MARK + (V9 ? 14 : 8);
       if (d >= need) continue;
       var k = (need - d) / 2 / d; P[a].x -= dx * k; P[a].y -= dy * k; P[b].x += dx * k; P[b].y += dy * k;
     }
     // labels: the side with room (right, left, below, above), not over another marker or label
     ctx.font = font(lf, false);
     var boxes = P.map(function (p) { return { x: p.x - MARK / 2, y: p.y - MARK / 2, w: MARK, h: MARK }; });
+    // the state badges (won at 1:30, lock at 4:30) reach past the roundel: labels keep clear of them too
+    if (V9) P.forEach(function (p) {
+      var st = isWon(p.c.id) ? 'won' : !canMarch(p.c) ? 'lock' : null; if (!st) return;
+      var bm = ART.stateMarkAt(p.x - MARK / 2, p.y - MARK / 2, MARK, MARK, st);
+      boxes.push({ x: bm.x - bm.size / 2 - 1, y: bm.y - bm.size / 2 - 1, w: bm.size + 2, h: bm.size + 2 });
+    });
     function hits(r) { for (var q = 0; q < boxes.length; q++) { var o = boxes[q]; if (r.x < o.x + o.w && r.x + r.w > o.x && r.y < o.y + o.h && r.y + r.h > o.y) return true; } return r.x < 2 || r.x + r.w > W - 2 || r.y < top + 2 || r.y + r.h > top + content - 2; }
     // short names on the map ("Trenton", "Marion"); the full name is on the place card. Labels are placed with
     // collision avoidance: beside the marker first, then on the diagonals, then further out with a leader line.
@@ -4817,8 +4828,9 @@
       var sub = lockShort(p.c), sw = 0;
       if (sub) { ctx.font = font(floorText(11), 'it'); sw = ctx.measureText(sub).width + 6; ctx.font = font(lf, false); }
       var bw = Math.max(tw, sw), bh = th + (sub ? floorText(11) * 1.15 : 0);
-      var opts = [{ x: p.x + MARK / 2 + 3, y: p.y - th / 2 }, { x: p.x - MARK / 2 - 3 - bw, y: p.y - th / 2 },
-                  { x: p.x - bw / 2, y: p.y + MARK / 2 + 2 }, { x: p.x - bw / 2, y: p.y - MARK / 2 - 2 - bh },
+      var gx = V9 ? 6 : 3, gy = V9 ? 5 : 2;   // v9: clear of the ochre pulse outside the ring
+      var opts = [{ x: p.x + MARK / 2 + gx, y: p.y - th / 2 }, { x: p.x - MARK / 2 - gx - bw, y: p.y - th / 2 },
+                  { x: p.x - bw / 2, y: p.y + MARK / 2 + gy }, { x: p.x - bw / 2, y: p.y - MARK / 2 - gy - bh },
                   { x: p.x + MARK / 2, y: p.y + MARK / 2 - 2 }, { x: p.x - MARK / 2 - bw, y: p.y + MARK / 2 - 2 },
                   { x: p.x + MARK / 2, y: p.y - MARK / 2 - bh + 2 }, { x: p.x - MARK / 2 - bw, y: p.y - MARK / 2 - bh + 2 }];
       // further out, with a leader line back to the marker
@@ -4858,8 +4870,15 @@
     });
     ctx.restore();
     mapMarks = [];
+    var nextId = suggestedNext();
     for (i = 0; i < M.places.length; i++) {
       var p = M.places[i], c = p.c, open = isOpen(c), won = isWon(c.id), go = canMarch(c);
+      if (V9) {
+        // the marker is the roundel itself (one ring); the kit draws the won seal and the lock on the ring line.
+        // The ochre pulse sits outside the ring, on the suggested next march only.
+        ART.vignette(ctx, c.id, p.x - MARK / 2, p.y - MARK / 2, MARK, MARK, { ring: 'single', won: won, locked: !go });
+        if (c.id === nextId) { ctx.lineWidth = 2.2 + Math.sin(screenTime * 3); ctx.strokeStyle = COLORS.ochre; ctx.beginPath(); ctx.arc(p.x, p.y, MARK / 2 + 4, 0, Math.PI * 2); ctx.stroke(); }
+      } else {
       // the marker: a small seal (the art kit's roundel), dimmed and locked when shut
       ctx.globalAlpha = go ? 1 : 0.55;
       ctx.fillStyle = COLORS.paper; ctx.beginPath(); ctx.arc(p.x, p.y, MARK / 2 + 2, 0, Math.PI * 2); ctx.fill();
@@ -4870,13 +4889,14 @@
       if (go && !won) { ctx.lineWidth = 2.2 + Math.sin(screenTime * 3); ctx.strokeStyle = COLORS.ochre; ctx.beginPath(); ctx.arc(p.x, p.y, MARK / 2 + 6, 0, Math.PI * 2); ctx.stroke(); }
       if (!go) lockIcon(p.x + MARK / 2, p.y + MARK / 2 - 2, 13);
       if (won) drawMatchup('good', p.x + MARK / 2, p.y - MARK / 2, 14, 1);
+      }
       var L = p.lab;
       if (L.lead) {
         // a leader line from the label to its marker
         var lx = Math.max(L.x, Math.min(L.x + L.w, p.x)), ly = Math.max(L.y, Math.min(L.y + L.h, p.y));
         var dxl = lx - p.x, dyl = ly - p.y, dl = Math.sqrt(dxl * dxl + dyl * dyl) || 1;
         ctx.strokeStyle = 'rgba(43,33,24,0.6)'; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(p.x + dxl / dl * (MARK / 2 + 3), p.y + dyl / dl * (MARK / 2 + 3)); ctx.lineTo(lx, ly); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(p.x + dxl / dl * (MARK / 2 + (V9 ? 6 : 3)), p.y + dyl / dl * (MARK / 2 + (V9 ? 6 : 3))); ctx.lineTo(lx, ly); ctx.stroke();
       }
       ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = font(M.lf, false);
       outlinedText(L.name, L.x + 3, L.y, open ? COLORS.ink : COLORS.muted);
@@ -4931,7 +4951,8 @@
     var py = Math.max(6, H - h - 8);
     var view = scrollBegin('mapcard', 0, H, py + h + 8, COLORS.paper);
     sheet(px, py, pw, h);
-    if (vg) { ART.vignette(ctx, c.id, MID - 30, py + 14, 60, 60, { ring: true }); if (!canMarch(c)) lockIcon(MID + 26, py + 64, 18); if (isWon(c.id)) drawMatchup('good', MID + 28, py + 18, 20, 1); }
+    if (vg && V9) ART.vignette(ctx, c.id, MID - 30, py + 14, 60, 60, { ring: 'single', won: isWon(c.id), locked: !canMarch(c) });
+    else if (vg) { ART.vignette(ctx, c.id, MID - 30, py + 14, 60, 60, { ring: true }); if (!canMarch(c)) lockIcon(MID + 26, py + 64, 18); if (isWon(c.id)) drawMatchup('good', MID + 28, py + 18, 20, 1); }
     var y = py + vg + 22 + titleF / 2;
     ctx.fillStyle = COLORS.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     fitText(c.name, MID, y, tw, titleF, 'sc', cssToLogical(MIN_TITLE));
@@ -4952,7 +4973,7 @@
     if (feat) {
       ctx.fillStyle = COLORS.ink;
       if (c.featured) { ctx.font = font(floorText(16)); var fw = ctx.measureText(feat).width; kindIcon(c.featured, MID - fw / 2 - 14, y + 12, 20, COLORS.ink, COLORS.paper); ctx.textAlign = 'center'; fitText(feat, MID + 12, y + 12, tw - 30, floorText(16), false, floorText(11)); }
-      else fitText(feat, MID, y + 12, tw, floorText(16), 'it', floorText(11));
+      else { ctx.textAlign = 'center'; fitText(feat, MID, y + 12, tw, floorText(16), 'it', floorText(11)); }
       y += 30;
     }
     if (eu.length) {
@@ -5157,12 +5178,13 @@
   // the Quick Play sheet: three large choices (measured; scrolls when it cannot fit)
   function drawQuickSheet() {
     ART.paper(ctx, 0, 0, W, { h: H, dpr: devScale(), seed: 31 });
-    var Q = progress.quick, best = 0, k;
-    for (k in Q.best) best++;
+    var Q = progress.quick, best = 0, top = 0, k;
+    for (k in Q.best) { best++; top = Math.max(top, Q.best[k] || 0); }
+    var modeArt = !!(ART && typeof ART.modeIcon === 'function');
     var items = [
-      { k: 'qbattle', t: 'Quick Battle', l: 'A random battle. Form your line and fight. About a minute.', s: Q.qb[1] ? 'Won ' + Q.qb[0] + ' of ' + Q.qb[1] : '', v: 'battle' },
-      { k: 'qskirm', t: 'Skirmish', l: 'One place: march, form your line, fight. About two minutes.', s: Q.sk[1] ? 'Won ' + Q.sk[0] + ' of ' + Q.sk[1] : '', v: 'boston' },
-      { k: 'qhist', t: 'Historic Battles', l: 'Six famous fights with fixed armies. Can you match the record?', s: best ? 'Medals: ' + best + ' of 6' : '', v: 'yorktown' }];
+      { k: 'qbattle', t: 'Quick Battle', l: 'A random battle. Form your line and fight. About a minute.', s: Q.qb[1] ? 'Won ' + Q.qb[0] + ' of ' + Q.qb[1] : '', v: 'battle', mode: 'quick-battle' },
+      { k: 'qskirm', t: 'Skirmish', l: 'One place: march, form your line, fight. About two minutes.', s: Q.sk[1] ? 'Won ' + Q.sk[0] + ' of ' + Q.sk[1] : '', v: 'boston', mode: 'skirmish' },
+      { k: 'qhist', t: 'Historic Battles', l: 'Six famous fights with fixed armies. Can you match the record?', s: best ? 'Medals: ' + best + ' of 6' : '', v: 'yorktown', mode: 'historic' }];
     var bodyF = floorText(16), cw = W - 24, tw = cw - 96, i, hs = [];
     for (i = 0; i < 3; i++) { var ln = wrapText(items[i].l, tw, bodyF, 'it'); items[i].ln = ln; hs.push(Math.max(96, 20 + 26 + ln.length * Math.round(bodyF * 1.25) + (items[i].s ? 22 : 0) + 10)); }
     var gap = H < 600 ? 8 : 14, contentH = 56 + hs[0] + hs[1] + hs[2] + gap * 3 + 30;
@@ -5172,7 +5194,8 @@
     for (i = 0; i < 3; i++) {
       var it = items[i], h = hs[i];
       paperBox(12, y, cw, h, { lw: 2, double: true });
-      if (it.v === 'battle') { drawBadge('inf', 40, y + h / 2 - 16, 24); drawBadge('cav', 28, y + h / 2 + 12, 24); drawBadge('art', 52, y + h / 2 + 12, 24); }
+      if (modeArt) ART.modeIcon(ctx, it.mode, 14 + 6 + 30, y + h / 2, 60, it.mode === 'historic' && top ? { medal: top } : {});
+      else if (it.v === 'battle') { drawBadge('inf', 40, y + h / 2 - 16, 24); drawBadge('cav', 28, y + h / 2 + 12, 24); drawBadge('art', 52, y + h / 2 + 12, 24); }
       else if (ART && ART.vignette) ART.vignette(ctx, it.v, 14 + 6, y + h / 2 - 30, 60, 60, { ring: true });
       ctx.fillStyle = COLORS.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       fitText(it.t, 88, y + 26, tw, 24, 'sc', 15);
@@ -5199,11 +5222,18 @@
     for (var i = 0; i < L.length; i++) {
       var h = L[i], tx = histText(h.id), m = progress.quick.best[h.id] || 0;
       paperBox(12, y, W - 24, rowH, { lw: 1.5 });
-      if (ART && ART.vignette) ART.vignette(ctx, h.theme, 20, y + 9, 56, 56, { ring: true });
+      var plate = !!(ART && typeof ART.battleIcon === 'function');
+      if (plate) ART.battleIcon(ctx, h.id, 22, y + 6, 54, 54, { medal: m || null });   // the medal tab hangs ~7 px below
+      else if (ART && ART.vignette) ART.vignette(ctx, h.theme, 20, y + 9, 56, 56, { ring: true });
       ctx.fillStyle = COLORS.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       fitText(tx.title, 86, y + 26, W - 24 - 86 - 50, 20, 'sc', floorText(13));
-      ctx.fillStyle = COLORS.muted; fitText(tx.year + (tx.place ? ' · ' + tx.place : ''), 86, y + 50, W - 24 - 86 - 50, floorText(14), 'num', floorText(11));
-      if (m) drawMedal(m, W - 40, y + rowH / 2 + 8, 14);
+      var subW = W - 24 - 86 - (plate ? 60 : 50), sub = tx.year + (tx.place ? ' · ' + tx.place : '');
+      ctx.font = font(floorText(11), 'num'); if (plate && ctx.measureText(sub).width > subW) sub = tx.year + (tx.place ? ' · ' + tx.place.split(',')[0] : '');   // narrow screens: the town only
+      ctx.fillStyle = COLORS.muted; fitText(sub, 86, y + 50, subW, floorText(14), 'num', floorText(11));
+      if (m && plate) {
+        ctx.textAlign = 'center'; ctx.fillStyle = COLORS.muted; ctx.font = font(floorText(12), 'it'); ctx.fillText('Best', W - 42, y + rowH / 2 - 9);
+        ctx.fillStyle = COLORS.ink; fitText(MEDAL_W[m], W - 42, y + rowH / 2 + 9, 48, floorText(13), 'sc', 10);
+      } else if (m) drawMedal(m, W - 40, y + rowH / 2 + 8, 14);
       else { ctx.fillStyle = COLORS.muted; ctx.textAlign = 'center'; ctx.font = font(floorText(12), 'it'); ctx.fillText('no medal', W - 42, y + rowH / 2); }
       hitboxes.push({ x: 12, y: y, w: W - 24, h: rowH, action: { kind: 'qhsel', id: h.id } });
       y += rowH + 6;
@@ -5220,7 +5250,8 @@
     var py = Math.max(6, H - ht - 8);
     var view = scrollBegin('qhcard', 0, H, py + ht + 8, COLORS.paper);
     sheet(px, py, pw, ht);
-    if (ART && ART.vignette) ART.vignette(ctx, h.theme, MID - 30, py + 14, 60, 60, { ring: true });
+    if (ART && typeof ART.battleIcon === 'function') ART.battleIcon(ctx, id, MID - 30, py + 12, 60, 60, { medal: best || null });
+    else if (ART && ART.vignette) ART.vignette(ctx, h.theme, MID - 30, py + 14, 60, 60, { ring: true });
     var y = py + 84 + titleF / 2;
     ctx.fillStyle = COLORS.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     fitText(tx.title, MID, y, tw, titleF, 'sc', cssToLogical(MIN_TITLE));
@@ -5266,7 +5297,7 @@
     var step = (w) / C.length;
     for (i = 0; i < C.length; i++) {
       var cx = x + step * i + step / 2, on = C[i].id === sk.camp;
-      if (ART && ART.vignette) ART.vignette(ctx, C[i].id, cx - vs / 2, y, vs, vs, { ring: true });
+      if (ART && ART.vignette) ART.vignette(ctx, C[i].id, cx - vs / 2, y, vs, vs, { ring: 'single' });
       if (on) { ctx.lineWidth = 3; ctx.strokeStyle = COLORS.ochre; ctx.beginPath(); ctx.arc(cx, y + vs / 2, vs / 2 + 3, 0, Math.PI * 2); ctx.stroke(); }
       hitboxes.push({ x: cx - step / 2, y: y - 4, w: step, h: vs + 8, action: { kind: 'qscamp', index: i } });
     }
@@ -5342,7 +5373,8 @@
     var Q = progress.quick;
     if (hist) {
       var m = q.medal || 0;
-      if (m) drawMedal(m, px + 40, y + 28, 15);
+      if (m && ART && typeof ART.battleIcon === 'function') ART.battleIcon(ctx, q.id, px + 16, y + 2, 42, 42, { medal: m });
+      else if (m) drawMedal(m, px + 40, y + 28, 15);
       ctx.textAlign = 'left'; ctx.fillStyle = m ? COLORS.ink : COLORS.bad;
       fitText(m ? MEDAL_W[m] + ' medal: ' + R.now + ' left standing' : 'No medal: the field was lost', px + (m ? 64 : 20), y + 16, pw - (m ? 84 : 40), 17, 'sc', 12);
       ctx.fillStyle = COLORS.muted;

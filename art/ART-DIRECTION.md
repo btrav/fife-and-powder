@@ -195,3 +195,47 @@ Below it are a paper nape gap, a short ink queue at Large, and no hair mass, so 
 - `FP_ART.gateTypeIcon(ctx, kind, x, y, size, { color, bg })` gains `rally` (three bars, an arrow rising on the shortest), `muster` (tally marks struck through, and a plus), `militia` (a man in a round hat and fringed hunting shirt with an hourglass: for one battle), `french` (a fleur-de-lis). Same hand as v7: solid ink, detail cut in the ground colour, extra cuts from 22 px. `FP_ART.GATE_TYPES` lists all seven.
 - `FP_ART.militiaMark(ctx, x, y, size, { color, bg })`: a small hourglass (paper with an ink outline, sand in the lower bulb), about 0.42 x the figure's size high (at least 5 px), centred on x, y. Draw it just above the hat: `militiaMark(ctx, fx, fy - size * 0.62, size)` for a sprite drawn at (fx, fy). Reads at 12 px and up; at 9 px it is a small pale bow-tie.
 - Vignettes for `stonypoint` (moon, rock, works, abatis), `marion` (cypress, moss, palmetto, fog), `cowpens` (longleaf pines, wiregrass, rail pen, low sun) and `yorktown` (gabions on the parapet, a gun's muzzle in the embrasure, a French ship with a white ensign, smoke) were redrawn to match their backdrops; the first four are unchanged.
+
+## Icons, version 9 (owner: "take another pass at the campaign icons and historic battle icons")
+Follows `docs/design/REVIEW-icons.md`. Supersedes the v7 and v8 notes on `vignette`. Proofs are in `shots/icons/` (01 before, 02 studies, 03 campaign roundels, 04 battle plates, 05 mode marks, 06 on the map). Scenery, figures, the map and every other icon render pixel-identical to v8 (113 renders were hashed before and after).
+
+**Why v8 failed.** Each roundel was a scene of 3-5 things drawn for 44 px, so at 22 px only the ground colour survived. A second inner ring ate the picture at 60 px, Boston and Yorktown both had a ship, and the historic list reused the campaign art.
+
+**Rule: one subject, drawn big.** Each roundel has one bold silhouette with at most two extra elements. It has one ground tone and its own value pattern, so the eight still differ in grayscale. Light comes from the upper left: lit faces are on the left, shade is on the right, and shade is hatched `/` only from 30 px up.
+
+| Place | Subject | Ground / subject | Value | Silhouette class |
+|---|---|---|---|---|
+| Williamsburg | Octagonal Powder Magazine: a brick octagon, a facetted shingle cone, a finial | brick and shingle on paper, lawn strip | mid-dark on light | tower with a cone |
+| Boston | Old North steeple with two lit lanterns ("two if by sea") | pale spire and brick tower on harbour grey-blue `#8FA3B5` | light on mid | tall needle |
+| Trenton | Durham boat in side view, one man in Continental blue with a pole, dawn band | charcoal hull on ice white `#EEF1F0` | dark on very light | long flat hull |
+| Saratoga | One autumn oak | ochre `#B8862B` crown with rust shade on warm paper | mid on light | round lollipop |
+| Stony Point | Crescent moon, black rock headland, bare flagstaff (no flag) | night ink `#2C3444` | light on darkest | dark coin |
+| Marion | Fox head, front view ("the Swamp Fox") | brown fox with paper cheeks on swamp green `#5F6E52` | dark on mid | V with two ears |
+| Cowpens | Cow's head, front view, with a low ochre sun on a clay horizon | charcoal on red clay `#D6B999` | dark on light, warm | T (horn bar) |
+| Yorktown | Siege mortar cocked on its bed, a shell on a dotted arc, an ochre flash | iron on powder grey `#C9C2B4` | dark on mid-light | squat, bottom-heavy |
+
+**Levels of detail** (by the drawn diameter d; `opts.lod` 0/1/2 forces one):
+- **Small, d < 30** (the 22 px marker): two or three flat shapes, no hatching, no engraved sky lines. Lines are at least 1 px. Eyes are paper dots; the lanterns, moon and flash stay.
+- **Medium, 30-49:** adds cut lines (bands, blaze, door), the lit cap and shade, and hatching with gaps of at least 2 px.
+- **Large, 50 and up:** adds brick courses, shingle courses, fur strokes, falling leaves and catchlights. Outlines are 1.25 px (1 px below 50).
+
+**Roundel frame.** One ink ring of width `max(1.5, 0.06 d)` with a 0.75-1 px paper rim outside it, so it holds on dark grounds. There is no inner hairline. The subject sits in the safe circle (radius 0.40 d) and may touch the ring only at the bottom, at the ground line. `opts.ring`: `true` (default) and `'single'` draw the same single ring; `false` omits it. The map should not add its own second ring.
+
+**State badges** sit on the ring line and never enter the safe circle. The badge size is `clamp(0.36 d, 11, 22)` px. Its centre sits `size/6` outside the icon's edge at 1:30 (won) or 4:30 (lock), so it covers the ring by about a third of its width. `stateMarkAt(x, y, w, h, 'won'|'lock')` returns `{x, y, size}`. `wonSeal(ctx, cx, cy, size)` draws a green seal with a paper tick and a paper rim. `lockMark(ctx, cx, cy, size)` draws a paper disc with an ink padlock. `vignette(..., { won, locked })` draws both. Locked drains the colour with a saturation composite, so values and the ink subject stay full strength; it is never alpha-dimmed.
+
+**Historic battle plates**: `battleIcon(ctx, id, x, y, w, h, { medal, lod })`, with ids `FP_ART.BATTLES`. The plate is square with chamfered corners (chamfer 0.15 d). It has an ink edge of `clamp(0.035 d, 1.5, 2.5)` px, a bevel band 0.08 d wide, and an inner ink rule. The subject may run through the inner rule onto the bevel. **The bevel band is the medal**: paper with no medal, bronze `#9A6A3A`, silver `#A9AEB3`, or gold `#B8862B` with a paper highlight line. In grayscale, bronze is dark, gold mid and silver light. A round lettered tab (B / S / G; `clamp(0.26 d, 11)`) hangs centred on the bottom edge, half outside the plate; it is also available alone as `medalTab(ctx, cx, cy, size, medal)`.
+- Breed's Hill: an earthen redoubt on the hill's crown, a rail fence at its foot, three red coats climbing.
+- Trenton: a gun aimed at the viewer down a snowy street between snow-roofed gables, with a blue gunner.
+- Bemis Heights: Arnold's riding boot with an ochre spur, autumn leaves, and a pale log breastwork behind it.
+- Stony Point: a socket bayonet point-up on a musket muzzle, the rock with a bare flagstaff, a crescent moon, night.
+- Cowpens: a curved sabre with an ochre stirrup hilt across the rails of a cattle pen, on clay.
+- Redoubt No. 10: a felling axe bitten into pointed palisade stakes, fascines at the foot, night only in a band at the top.
+
+**Mode marks**: `modeIcon(ctx, id, x, y, size, { medal, lod })`, centred and frameless, with ids `FP_ART.MODES`.
+- `quick-battle`: a side drum (blue shell, red hoops, paper cord) with crossed sticks.
+- `skirmish`: a fingerpost (ink post, one ochre board pointing right).
+- `historic`: a laurel wreath with a red ribbon around a small chamfered plate (an echo of the battle frame). The plate takes `opts.medal`'s tint, or ochre if no medal is given.
+
+**Period.** No flags appear anywhere in the set; the Stony Point flagstaff is bare. There are no ships, and no stars-and-stripes or Union designs.
+
+**Still weak.** Yorktown's mortar can read as a bomb or a pot at 22 px; the shell arc is what carries it. Trenton's boat is narrow at 22 px, and the figure carries the read. Cowpens' sun mostly hides behind the head and shows only as two ochre wedges. Fox and cow are front-view and symmetric by design (the review's T against V); they are engraved and shaded so that at 64 px they do not read as badges, but they are the most emblem-like of the set.

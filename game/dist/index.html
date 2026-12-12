@@ -7019,129 +7019,6 @@ if (typeof module !== 'undefined') module.exports = FP_LOGIC;
     for (var i = 0; i < yw.length; i++) { var yy = base + (top - base) * yw[i][0]; L(ctx, mx - yw[i][1], yy, mx + yw[i][1], yy, C.ink, lw * 1.2); }
   }
   function hatchRect(ctx, x0, y0, x1, y1, gap, col, lw) { ctx.beginPath(); for (var y = y0 + gap / 2; y < y1; y += gap) { ctx.moveTo(x0, y); ctx.lineTo(x1, y); } ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(); }
-  var VIGNETTE = {
-    williamsburg: function (ctx) {
-      // the Capitol: a brick front, a hipped roof, the white cupola
-      hatchRect(ctx, -20, -20, 20, 6, 3, 'rgba(43,33,24,0.12)', 0.7);
-      P(ctx, [-15, 4, 15, 4, 15, 13, -15, 13]); FS(ctx, C.brick, C.ink, 1);
-      ctx.fillStyle = C.ink; for (var i = -2; i <= 2; i++) if (i) ctx.fillRect(i * 5.2 - 1.1, 6.5, 2.2, 3.6);
-      ctx.fillStyle = C.paper; ctx.fillRect(-1.6, 7, 3.2, 6);
-      P(ctx, [-16.5, 4, 16.5, 4, 11, -2.5, -11, -2.5]); FS(ctx, C.redDk, C.ink, 1);
-      P(ctx, [-3.4, -2.5, 3.4, -2.5, 3.4, -8, -3.4, -8]); FS(ctx, C.paper, C.ink, 1);
-      P(ctx, [-2.4, -8, 2.4, -8, 2.4, -12.5, -2.4, -12.5]); FS(ctx, C.paper, C.ink, 1);
-      ctx.fillStyle = C.ink; ctx.fillRect(-0.8, -12, 1.6, 3.2);
-      ctx.beginPath(); ctx.moveTo(-3, -12.5); ctx.quadraticCurveTo(0, -18, 3, -12.5); ctx.closePath(); FS(ctx, C.charcoal, C.ink, 0.9);
-      L(ctx, 0, -16.5, 0, -20, C.ink, 1);
-      L(ctx, -22, 13, 22, 13, C.ink, 1.2);
-    },
-    boston: function (ctx) {
-      // a white steeple over the roofs, masts in the harbour, the water
-      ctx.fillStyle = C.water; ctx.fillRect(-22, 6, 44, 16); hatchRect(ctx, -22, 6, 22, 22, 2.6, 'rgba(43,33,24,0.3)', 0.6);
-      mast(ctx, 6, 7, -15, [[0.35, 5.5], [0.65, 4.2], [0.88, 2.6]], 1.1);
-      mast(ctx, 13.5, 7, -9, [[0.35, 4.5], [0.68, 3.2]], 1.0);
-      L(ctx, 6, -15, 17, 5, 'rgba(43,33,24,0.6)', 0.6);
-      P(ctx, [1, 4, 19, 4, 17.5, 8.4, 2.5, 8.4]); FS(ctx, C.charcoal, C.ink, 0.9);
-      P(ctx, [-20, 10, -3, 10, -3, 2, -20, 2]); FS(ctx, C.brick, C.ink, 0.9);
-      P(ctx, [-20, 2, -3, 2, -6, -2, -17, -2]); FS(ctx, C.shingleDk, C.ink, 0.9);
-      P(ctx, [-14, 2, -9, 2, -9, -9, -14, -9]); FS(ctx, C.brick, C.ink, 0.9);
-      P(ctx, [-13.4, -9, -9.6, -9, -9.6, -12.5, -13.4, -12.5]); FS(ctx, C.paper, C.ink, 0.9);
-      P(ctx, [-13, -12.5, -10, -12.5, -11.5, -22]); FS(ctx, C.paper, C.ink, 0.9);
-      ctx.fillStyle = C.ink; ctx.fillRect(-12.1, -11.8, 1.2, 2);
-    },
-    trenton: function (ctx) {
-      // a boat among ice floes in grey water, before dawn
-      hatchRect(ctx, -22, -22, 22, -4, 2.2, 'rgba(47,74,107,0.35)', 0.7);
-      ctx.fillStyle = 'rgba(184,134,43,0.25)'; ctx.fillRect(-22, -7, 44, 3);
-      ctx.fillStyle = C.water; ctx.fillRect(-22, -4, 44, 26); hatchRect(ctx, -22, -4, 22, 22, 2.6, 'rgba(43,33,24,0.28)', 0.6);
-      L(ctx, -22, -4, 22, -4, C.ink, 0.9);
-      var fl = [[-14, 1, 6], [11, -1, 5], [-8, 13, 7], [14, 12, 6], [2, 17, 5]];
-      for (var i = 0; i < fl.length; i++) { var f = fl[i]; P(ctx, [f[0] - f[2], f[1], f[0] - f[2] * 0.3, f[1] - f[2] * 0.4, f[0] + f[2], f[1] - f[2] * 0.2, f[0] + f[2] * 0.6, f[1] + f[2] * 0.35]); FS(ctx, C.snow, C.ink, 0.8); }
-      P(ctx, [-15, 6, 15, 6, 11, 10, -11, 10]); FS(ctx, C.charcoal, C.ink, 0.9);
-      for (i = 0; i < 4; i++) { var mx = -8 + i * 5.2; L(ctx, mx, 6, mx, -1, i === 1 ? C.blue : C.ink, 2.2); ctx.fillStyle = C.ink; ctx.fillRect(mx - 1.9, -2.6, 3.8, 1.6); }
-      L(ctx, 10, -3, 4, 14, C.ink, 0.9);
-    },
-    saratoga: function (ctx) {
-      // autumn woods on a hill
-      hatchRect(ctx, -22, -22, 22, 8, 3.2, 'rgba(122,85,18,0.18)', 0.7);
-      P(ctx, [-22, 8, -12, 4, 2, 8, 22, 2, 22, 22, -22, 22]); FS(ctx, '#E0CDA0', C.ink, 0.9);
-      ctx.save(); ctx.clip(); hatchPath(ctx, -22, 2, 22, 22, 2.6, 0.22, 0.6); ctx.restore();
-      var tr = [[-12, 8, 8, C.leaf], [3, 8, 9, C.rust], [15, 6, 7, C.ochre]];
-      for (var i = 0; i < tr.length; i++) {
-        var t = tr[i]; L(ctx, t[0], t[1] + 4, t[0], t[1] - 2, C.ink, 1.8);
-        ctx.beginPath(); for (var k = 0; k <= 16; k++) { var a = k / 16 * TAU, rr = t[2] * (k % 2 ? 0.84 : 1); ctx.lineTo(t[0] + Math.cos(a) * rr, t[1] - 8 + Math.sin(a) * rr); } ctx.closePath();
-        FS(ctx, t[3], C.ink, 0.9);
-        ctx.save(); ctx.clip(); hatchPath(ctx, t[0], t[1] - 16, t[0] + t[2] * 1.4, t[1], 2, 0.45, 0.6); ctx.restore();
-      }
-    },
-    stonypoint: function (ctx) {
-      // a headland fort at night: the dark sky, the rock, a palisade, the river
-      ctx.fillStyle = '#4B5568'; ctx.fillRect(-22, -22, 44, 30);
-      hatchRect(ctx, -22, -22, 22, 8, 2, 'rgba(20,16,12,0.45)', 0.8);
-      ctx.fillStyle = C.paper; var st = [[-14, -15], [-4, -18], [9, -13], [16, -17], [3, -9]];
-      for (var i = 0; i < st.length; i++) { O(ctx, st[i][0], st[i][1], 0.8); ctx.fill(); }
-      ctx.fillStyle = '#6C7889'; ctx.fillRect(-22, 8, 44, 14); hatchRect(ctx, -22, 8, 22, 22, 2.4, 'rgba(20,16,12,0.45)', 0.6);
-      P(ctx, [-22, 12, -10, 9, -4, -2, 6, -4, 14, 4, 22, 9, 22, 13, -22, 14]); FS(ctx, C.charcoal, C.ink, 0.9);
-      ctx.beginPath(); for (var px = -5; px <= 9; px += 2) { ctx.moveTo(px, -3.2); ctx.lineTo(px, -8.4); ctx.lineTo(px + 1, -9.6); ctx.lineTo(px + 2, -8.4); } ctx.strokeStyle = C.ink; ctx.lineWidth = 1.1; ctx.stroke();
-      ctx.fillStyle = C.ochre; ctx.fillRect(1, -6.2, 1.8, 1.6);
-    },
-    marion: function (ctx) {
-      // cypress in black water, hung with moss
-      ctx.fillStyle = '#5E6A5C'; ctx.fillRect(-22, 8, 44, 14); hatchRect(ctx, -22, 8, 22, 22, 2.2, 'rgba(20,16,12,0.4)', 0.6);
-      hatchRect(ctx, -22, -22, 22, 8, 3.2, 'rgba(43,74,46,0.18)', 0.7);
-      var cy = [[-10, 2.4], [8, 3.0]];
-      for (var i = 0; i < cy.length; i++) {
-        var x0 = cy[i][0], w0 = cy[i][1];
-        P(ctx, [x0 - w0 * 2.4, 12, x0 - w0 * 0.6, 2, x0 - w0 * 0.4, -16, x0 + w0 * 0.4, -16, x0 + w0 * 0.6, 2, x0 + w0 * 2.4, 12]); FS(ctx, C.logDk, C.ink, 0.9);
-        P(ctx, [x0 - 9, -14, x0 + 9, -14, x0 + 4, -20, x0 - 4, -20]); FS(ctx, C.green, C.ink, 0.9);
-        ctx.beginPath(); for (var k = 0; k < 6; k++) { var mx = x0 - 7 + k * 2.8; ctx.moveTo(mx, -14); ctx.quadraticCurveTo(mx + 1, -9, mx - 0.4, -4 - (k % 2) * 3); }
-        ctx.strokeStyle = '#A8A89A'; ctx.lineWidth = 1.3; ctx.stroke();
-      }
-      ctx.beginPath(); ctx.moveTo(-3, 13); ctx.lineTo(3, 13); ctx.strokeStyle = 'rgba(241,230,207,0.6)'; ctx.lineWidth = 0.8; ctx.stroke();
-    },
-    cowpens: function (ctx) {
-      // a rail cattle pen in an open meadow among pines
-      for (var i = 0; i < 4; i++) {
-        var px = -17 + i * 11.5, h0 = i % 2 ? 15 : 19;
-        L(ctx, px, 4, px, 1, C.ink, 1.2);
-        P(ctx, [px - 4.5, 1, px, 1 - h0, px + 4.5, 1]); FS(ctx, C.green, C.ink, 0.9);
-        P(ctx, [px - 3.4, 1 - h0 * 0.45, px, 1 - h0 * 1.02, px + 3.4, 1 - h0 * 0.45]); FS(ctx, C.green, C.ink, 0.9);
-      }
-      P(ctx, [-22, 4, 22, 4, 22, 22, -22, 22]); ctx.fillStyle = '#E3D6AE'; ctx.fill(); L(ctx, -22, 4, 22, 4, C.ink, 0.9);
-      ctx.beginPath();
-      var zx = [-18, -10, -2, 6, 14, 20], zy = [14, 9, 14, 9, 14, 9];
-      for (var r2 = 0; r2 < 3; r2++) { for (i = 0; i < zx.length; i++) { if (i) ctx.lineTo(zx[i], zy[i] - r2 * 2.6); else ctx.moveTo(zx[i], zy[i] - r2 * 2.6); } }
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.3; ctx.stroke();
-      ctx.beginPath(); for (i = 0; i < zx.length; i++) { ctx.moveTo(zx[i], zy[i] + 1); ctx.lineTo(zx[i], zy[i] - 7); } ctx.lineWidth = 1.5; ctx.stroke();
-    },
-    yorktown: function (ctx) {
-      // earthworks with a gun's mouth, the river and the fleet behind
-      ctx.fillStyle = C.water; ctx.fillRect(-22, -4, 44, 10); hatchRect(ctx, -22, -4, 22, 6, 2.4, 'rgba(43,33,24,0.3)', 0.6);
-      mast(ctx, -9, -3, -18, [[0.4, 4], [0.75, 3]], 1.0); mast(ctx, -2, -3, -15, [[0.4, 3.4], [0.75, 2.4]], 0.9);
-      mast(ctx, 12, -3, -17, [[0.4, 4], [0.75, 3]], 1.0);
-      P(ctx, [-14, -5, 2, -5, 1, -2.5, -13, -2.5]); FS(ctx, C.charcoal, C.ink, 0.8);
-      P(ctx, [6, -5, 18, -5, 17, -2.5, 7, -2.5]); FS(ctx, C.charcoal, C.ink, 0.8);
-      P(ctx, [-22, 6, -14, 2, -6, 6, 2, 2, 10, 6, 22, 2, 22, 22, -22, 22]); FS(ctx, '#C8B48A', C.ink, 1);
-      ctx.save(); ctx.clip(); hatchPath(ctx, -22, 2, 22, 22, 2.2, 0.35, 0.6); ctx.restore();
-      ctx.fillStyle = C.ochreDk;
-      for (var i = 0; i < 6; i++) { var gx = -18 + i * 7.2; P(ctx, [gx - 2.4, 13, gx + 2.4, 13, gx + 2, 8, gx - 2, 8]); FS(ctx, C.ochreDk, C.ink, 0.7); }
-    }
-  };
-  // vignette(ctx, placeId, x, y, w, h): a roundel in the box (top-left x, y), opts.ring false to omit the ring
-  function vignette(ctx, id, x, y, w, h, opts) {
-    opts = opts || {};
-    var fn = VIGNETTE[id]; if (!fn) return;
-    var d = Math.min(w, h), s = d / 48, cx = x + w / 2, cy = y + h / 2;
-    if (!(d >= 8)) return;
-    ctx.save(); ctx.translate(cx, cy); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    O(ctx, 0, 0, d / 2 - 0.5); ctx.fillStyle = C.paper; ctx.fill();
-    ctx.save(); O(ctx, 0, 0, d / 2 - 1); ctx.clip(); ctx.scale(s, s); fn(ctx); ctx.restore();
-    if (opts.ring !== false) {
-      O(ctx, 0, 0, d / 2 - Math.max(1, d * 0.03)); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(1.4, d * 0.05); ctx.stroke();
-      if (d >= 40) { O(ctx, 0, 0, d / 2 - d * 0.11); ctx.lineWidth = Math.max(0.6, d * 0.012); ctx.stroke(); }
-    }
-    ctx.restore();
-  }
-
   //X8-BEGIN
   // ======================================================================
   // CAMPAIGN THEMES, tier 2 and the end (v8): stonypoint (night), marion (swamp), cowpens (pine woods),
@@ -7965,75 +7842,496 @@ if (typeof module !== 'undefined') module.exports = FP_LOGIC;
     ctx.restore();
   }
 
-  // ---------- the four later roundels redrawn to match their backdrops (v8) ----------
-  VIGNETTE.stonypoint = function (ctx) {
-    // night: the moon over the Hudson, the rock with the log-and-earth works on its crown, abatis points before it
-    ctx.fillStyle = NT.sky; ctx.fillRect(-24, -24, 48, 34);
-    hatchRect(ctx, -24, -24, 24, 10, 2.4, 'rgba(200,208,222,0.16)', 0.7);
-    O(ctx, -10, -12, 4.6); FS(ctx, NT.moon, C.ink, 0.8);
-    ctx.fillStyle = NT.moon; [[6, -17], [14, -12], [2, -9], [17, -19]].forEach(function (s) { ctx.fillRect(s[0] - 0.6, s[1] - 0.6, 1.2, 1.2); });
-    ctx.fillStyle = NT.water; ctx.fillRect(-24, 4, 48, 20); hatchRect(ctx, -24, 4, 24, 24, 2.2, 'rgba(10,8,6,0.35)', 0.6);
-    ctx.beginPath(); for (var y = 6; y < 22; y += 2.4) { ctx.moveTo(-13, y); ctx.lineTo(-7, y); } ctx.strokeStyle = 'rgba(241,238,223,0.6)'; ctx.lineWidth = 0.7; ctx.stroke();
-    P(ctx, [-24, 9, -14, 6, -8, -1, -2, -3, 6, -4, 12, 0, 18, 3, 24, 6, 24, 14, -24, 14]); FS(ctx, NT.rockDk, C.ink, 0.9);
-    P(ctx, [-14, 6, -8, -1, -2, -3, -5, 4]); ctx.fillStyle = NT.rock; ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-14, 6); ctx.lineTo(-8, -1); ctx.lineTo(-2, -3); ctx.strokeStyle = NT.rim; ctx.lineWidth = 0.8; ctx.stroke();
-    // the works: a log parapet with two dark embrasures and a lit lamp
-    P(ctx, [-6, -2.8, 11, -2.8, 11, -8, -6, -8]); FS(ctx, NT.log, C.ink, 0.9);
-    ctx.fillStyle = '#121418'; ctx.fillRect(-3, -8, 2.6, 3); ctx.fillRect(5, -8, 2.6, 3);
-    L(ctx, -6, -8, 11, -8, NT.rim, 0.7);
-    ctx.fillStyle = C.ochre; ctx.fillRect(1.6, -6.4, 1.6, 1.6);
-    // abatis: sharpened stakes aimed down at us
-    ctx.beginPath(); for (var i = 0; i < 6; i++) { var x = -16 + i * 6.4; ctx.moveTo(x, 18); ctx.lineTo(x + 4, 11); ctx.moveTo(x + 2, 18); ctx.lineTo(x - 2, 12); } ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.stroke();
-    ctx.beginPath(); for (i = 0; i < 6; i++) { x = -16 + i * 6.4; ctx.moveTo(x + 3, 12.5); ctx.lineTo(x + 4, 11); ctx.moveTo(x - 1.2, 13.2); ctx.lineTo(x - 2, 12); } ctx.strokeStyle = '#E8E2CF'; ctx.lineWidth = 0.9; ctx.stroke();
+  //X8-END
+  //ICONS9-BEGIN
+  // ======================================================================
+  // ICONS, version 9 (after docs/design/REVIEW-icons.md): the eight campaign roundels (vignette), the six historic
+  // battle plates (battleIcon), the three Quick Play mode marks (modeIcon) and the state badges (wonSeal, lockMark).
+  // Every picture is drawn in a 48-unit box centred on 0,0 (y down; light from the upper left).
+  // k = { lod, u, s, d }: lod 2 = small (box under 30 px: the 22 px map marker; two or three flat shapes, no hatching,
+  // no line under 1 px), lod 1 = medium (30-49 px: a few cut lines, hatching at 2 px gaps or more),
+  // lod 0 = large (50 px and up: full). k.u = design units per screen px. See ART-DIRECTION.md, "Icons, version 9".
+  // ======================================================================
+  var I9 = {
+    lamp: '#F2C350', lampGlow: 'rgba(242,195,80,0.35)',
+    wbSky: '#F1E6CF', lawn: '#A3A774',
+    harbour: '#8FA3B5',
+    ice: '#EEF1F0', river: '#C9D3D7', dawn: '#EFDDAE',
+    warm: '#F0E0BC', crownLt: '#D2A04A', crown: '#B8862B', crownDk: '#9A4A26', bark: '#4E3A2A',
+    night: '#2C3444', moon: '#F3F0E0', rock: '#17191F', rockLt: '#4A505C',
+    swamp: '#5F6E52', fox: '#5E4632', foxDk: '#3E2E22', foxEye: '#D9A642',
+    clay: '#D6B999', sun: '#C9963A', cow: '#3A3632', cowLt: '#57524C', horn: '#EFE6D2', muzzle: '#8C8174',
+    powder: '#C9C2B4', iron: '#2A2622', bed: '#7A5E40', flash: '#F2C350',
+    steel: '#DCDFDF', steelDk: '#9EA4A7', wood: '#8F7046',
+    bronze: '#9A6A3A', silver: '#A9AEB3', gold: '#B8862B'
   };
-  VIGNETTE.marion = function (ctx) {
-    // cypress in black water: flared trunks, knees, flat tiered crowns with a little moss, a palmetto fan, fog on the water
-    hatchRect(ctx, -24, -24, 24, 6, 3, 'rgba(60,80,60,0.15)', 0.7);
-    ctx.fillStyle = SW.water; ctx.fillRect(-24, 6, 48, 18); hatchRect(ctx, -24, 6, 24, 24, 2.2, 'rgba(20,16,12,0.35)', 0.6);
-    ctx.beginPath(); for (var y = 8; y < 22; y += 3) { ctx.moveTo(-20, y); ctx.lineTo(-12, y); ctx.moveTo(4, y + 1); ctx.lineTo(16, y + 1); } ctx.strokeStyle = 'rgba(240,242,232,0.55)'; ctx.lineWidth = 0.7; ctx.stroke();
-    var tr = [[-9, 3.2, -6], [10, 2.6, -2]];
-    for (var i = 0; i < tr.length; i++) {
-      var x0 = tr[i][0], w0 = tr[i][1], top = tr[i][2] - 12;
-      P(ctx, [x0 - w0 * 2.6, 12, x0 - w0 * 0.7, 6, x0 - w0 * 0.4, top, x0 + w0 * 0.4, top, x0 + w0 * 0.7, 6, x0 + w0 * 2.4, 12]); FS(ctx, SW.bark, C.ink, 0.9);
-      for (var k = 0; k < 2; k++) { E(ctx, x0 - 2 + k * 7 + (i ? -14 : 0) * 0, top + k * 5 - 1, 10 - k * 2, 3); FS(ctx, k ? SW.crown : SW.crownLt, C.ink, 0.9); }
-      ctx.beginPath(); for (k = 0; k < 4; k++) { var mx = x0 - 7 + k * 4.4; ctx.moveTo(mx, top + 6); ctx.quadraticCurveTo(mx + 0.8, top + 9, mx - 0.3, top + 11); } ctx.strokeStyle = SW.moss; ctx.lineWidth = 1.2; ctx.stroke();
-      P(ctx, [x0 + 6, 12, x0 + 7, 9, x0 + 8, 12]); FS(ctx, SW.bark, C.ink, 0.7);
+  function k9(d) { var s = d / 48; return { d: d, s: s, u: 1 / s, lod: d < 30 ? 2 : d < 50 ? 1 : 0 }; }
+  // outline width for subjects (screen px -> units): 1 px at small and medium, 1.25 px at large
+  function ol9(k, f) { return (k.lod === 0 ? 1.25 : 1.0) * k.u * (f || 1); }
+  // 45-degree hatching ('/') clipped to the current path: never at lod 2, gaps at least 2 px
+  function hatch9(ctx, k, x0, y0, x1, y1, gapPx, alpha) {
+    if (k.lod === 2) return;
+    hatchPath(ctx, x0, y0, x1, y1, Math.max(gapPx, 2) * k.u, alpha, 0.6 * k.u);
+  }
+  function hl9(ctx, k, x0, y0, x1, y1, gapPx, col) {
+    if (k.lod === 2) return;
+    ctx.beginPath(); for (var y = y0 + gapPx * k.u / 2; y < y1; y += gapPx * k.u) { ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
+    ctx.strokeStyle = col; ctx.lineWidth = 0.6 * k.u; ctx.stroke();
+  }
+  function fill9(ctx, col) { ctx.fillStyle = col; ctx.fillRect(-26, -26, 52, 52); }
+  function band9(ctx, col, y0, y1) { ctx.fillStyle = col; ctx.fillRect(-26, y0, 52, y1 - y0); }
+  function lobes9(ctx, a) { ctx.beginPath(); for (var i = 0; i < a.length; i++) { ctx.moveTo(a[i][0] + a[i][2], a[i][1]); ctx.arc(a[i][0], a[i][1], a[i][2], 0, TAU); } }
+
+  // ---------- the eight campaign roundels ----------
+  var PLACE9 = {
+    // WILLIAMSBURG: the octagonal Powder Magazine (the Gunpowder Incident, 1775): a squat brick octagon under a
+    // tall shingle cone with a finial. Brick and shingle-dark on paper (mid-dark on light).
+    williamsburg: function (ctx, k) {
+      var o = ol9(k);
+      fill9(ctx, I9.wbSky); hl9(ctx, k, -26, -26, 26, 15, 3, 'rgba(43,33,24,0.10)');
+      band9(ctx, I9.lawn, 15, 26); L(ctx, -26, 15, 26, 15, C.ink, o);
+      if (k.lod < 2) { ctx.save(); P(ctx, [10, 15, 26, 15, 26, 20, 16, 20]); hatch9(ctx, k, 10, 15, 26, 20, 2, 0.45); ctx.restore(); }
+      // three faces of the octagon: left (lit, narrow), centre (lit), right (shade)
+      P(ctx, [-14, -2, -6, -1, -6, 16, -14, 15]); FS(ctx, C.brick, C.ink, o);
+      P(ctx, [-6, -1, 6, -1, 6, 16, -6, 16]); FS(ctx, C.brick, C.ink, o);
+      P(ctx, [6, -1, 14, -2, 14, 15, 6, 16]); FS(ctx, C.brickDk, C.ink, o);
+      if (k.lod < 2) { ctx.save(); P(ctx, [6, -1, 14, -2, 14, 15, 6, 16]); hatch9(ctx, k, 6, -2, 14, 16, 2, 0.35); ctx.restore(); }
+      if (k.lod === 0) { ctx.beginPath(); for (var y = 1; y < 16; y += 2) { ctx.moveTo(-13.6, y - 0.1); ctx.lineTo(-6.2, y); ctx.moveTo(-5.8, y); ctx.lineTo(5.8, y); } ctx.strokeStyle = 'rgba(43,33,24,0.22)'; ctx.lineWidth = 0.5 * k.u; ctx.stroke(); }
+      // the door (arched, dark) in the centre face
+      ctx.beginPath(); ctx.moveTo(-2.8, 16); ctx.lineTo(-2.8, 9); ctx.arc(0, 9, 2.8, Math.PI, 0); ctx.lineTo(2.8, 16); ctx.closePath(); FS(ctx, C.ink, null, 0);
+      // the eight-sided cone: four facets show, lit left to shaded right, with ridge lines at the corners
+      var ex = [-16.5, -7, 7, 16.5], ey = [-1.4, -0.2, -0.2, -1.4], ay = -19, fc = [C.shingle, C.shingle, '#7D705F', C.shingleDk];
+      P(ctx, [ex[0], ey[0], 0, ay, ex[1], ey[1]]); FS(ctx, fc[0], C.ink, o);
+      P(ctx, [ex[1], ey[1], 0, ay, ex[2], ey[2]]); FS(ctx, fc[1], C.ink, o);
+      P(ctx, [ex[2], ey[2], 0, ay, ex[3], ey[3]]); FS(ctx, fc[3], C.ink, o);
+      if (k.lod < 2) { ctx.save(); P(ctx, [ex[2], ey[2], 0, ay, ex[3], ey[3]]); hatch9(ctx, k, 0, ay, 17, 1, 2, 0.4); ctx.restore(); }
+      if (k.lod === 0) { ctx.beginPath(); for (var r = 0.3; r < 1; r += 0.17) { ctx.moveTo(ex[0] * r, ay + (ey[0] - ay) * r); ctx.lineTo(ex[1] * r, ay + (ey[1] - ay) * r); ctx.lineTo(ex[2] * r, ay + (ey[2] - ay) * r); } ctx.strokeStyle = 'rgba(43,33,24,0.3)'; ctx.lineWidth = 0.5 * k.u; ctx.stroke(); }
+      // the eave: a pale cornice line under the cone
+      ctx.beginPath(); ctx.moveTo(ex[0], ey[0]); ctx.lineTo(ex[1], ey[1]); ctx.lineTo(ex[2], ey[2]); ctx.lineTo(ex[3], ey[3]); ctx.strokeStyle = C.ink; ctx.lineWidth = o * 1.4; ctx.stroke();
+      if (k.lod < 2) { ctx.beginPath(); ctx.moveTo(ex[0] + 1, ey[0] + 1.2); ctx.lineTo(ex[1], ey[1] + 1.2); ctx.lineTo(ex[2], ey[2] + 1.2); ctx.lineTo(ex[3] - 1, ey[3] + 1.2); ctx.strokeStyle = C.paper; ctx.lineWidth = 0.9 * k.u; ctx.stroke(); }
+      // finial: a ball and a short spike
+      O(ctx, 0, -19.6, k.lod === 2 ? 1.5 : 1.2); FS(ctx, C.ink, null, 0); L(ctx, 0, -19.6, 0, -22.5, C.ink, Math.max(o, 1 * k.u));
+    },
+    // BOSTON: the Old North steeple, two lanterns hung in it ("two if by sea"): a pale needle on harbour grey-blue.
+    boston: function (ctx, k) {
+      var o = ol9(k);
+      fill9(ctx, I9.harbour); hl9(ctx, k, -26, -26, 26, 26, 3, 'rgba(30,40,55,0.16)');
+      P(ctx, [-6, 26, -6, 2, 6, 2, 6, 26]); FS(ctx, C.brick, C.ink, o);
+      ctx.fillStyle = C.brickDk; ctx.fillRect(2.4, 2.6, 3.2, 24);
+      if (k.lod < 2) { ctx.fillStyle = C.ink; ctx.beginPath(); ctx.moveTo(-1.4, 14); ctx.lineTo(-1.4, 9.5); ctx.arc(0, 9.5, 1.4, Math.PI, 0); ctx.lineTo(1.4, 14); ctx.fill(); }
+      if (k.lod === 0) { ctx.beginPath(); for (var y = 4; y < 26; y += 2) { ctx.moveTo(-5.6, y); ctx.lineTo(5.6, y); } ctx.strokeStyle = 'rgba(43,33,24,0.25)'; ctx.lineWidth = 0.45 * k.u; ctx.stroke(); }
+      P(ctx, [-5.4, 2, 5.4, 2, 5.4, -5, -5.4, -5]); FS(ctx, C.paper, C.ink, o);
+      P(ctx, [-4.2, -5, 4.2, -5, 4.2, -10.5, -4.2, -10.5]); FS(ctx, C.paper, C.ink, o);
+      P(ctx, [-3.2, -10.5, 3.2, -10.5, 3.2, -14, -3.2, -14]); FS(ctx, C.paper, C.ink, o);
+      P(ctx, [-2.6, -14, 2.6, -14, 0, -23]); FS(ctx, C.paper, C.ink, o);
+      ctx.fillStyle = '#C9BFA6'; ctx.fillRect(3, -4.6, 2, 6.2); ctx.fillRect(2.4, -10.1, 1.4, 4.8); ctx.fillRect(1.9, -13.6, 1, 3.2); P(ctx, [0, -22.4, 2.4, -14.2, 0.9, -14.2]); ctx.fill();
+      var lp = [[0, -1.6, 1.8], [0, -7.8, 1.5]];
+      for (var i = 0; i < 2; i++) {
+        if (k.lod < 2) { O(ctx, 0, lp[i][1], lp[i][2] * 2.1); ctx.fillStyle = I9.lampGlow; ctx.fill(); }
+        ctx.fillStyle = C.ink; ctx.fillRect(-lp[i][2] - 0.7, lp[i][1] - lp[i][2] * 1.3 - 0.7, lp[i][2] * 2 + 1.4, lp[i][2] * 2.6 + 1.4);
+        ctx.fillStyle = I9.lamp; ctx.fillRect(-lp[i][2], lp[i][1] - lp[i][2] * 1.3, lp[i][2] * 2, lp[i][2] * 2.6);
+      }
+    },
+    // TRENTON: the crossing: a long Durham boat in side view, one man in Continental blue standing with a pole,
+    // on snow-white ice under a faint dawn band. Dark on very light; the only long flat shape.
+    trenton: function (ctx, k) {
+      var o = ol9(k);
+      fill9(ctx, I9.ice); band9(ctx, I9.dawn, -4, 0);
+      band9(ctx, I9.river, 4, 26); hl9(ctx, k, -26, 4, 26, 26, 2.6, 'rgba(60,80,95,0.25)');
+      ctx.save(); ctx.translate(0, -2); ctx.scale(0.88, 0.88);
+      L(ctx, 9, -17, 15, 20, C.ink, Math.max(1.6 * k.u, 1.4));
+      P(ctx, [-23, 3, -18, 6, 20, 6, 22, 4.5, 18, 12.5, -15, 12.5]); FS(ctx, C.charcoal, C.ink, o);
+      if (k.lod < 2) L(ctx, -18, 7.6, 19.5, 7.6, 'rgba(241,230,207,0.55)', 0.8 * k.u);
+      var mx = 1;
+      P(ctx, [mx - 3.2, 6.2, mx - 2.6, -4, mx - 3.8, -9, mx + 3.6, -9, mx + 3, -4, mx + 3.4, 6.2]); FS(ctx, C.blue, C.ink, o);
+      if (k.lod < 2) { P(ctx, [mx - 2.4, 6.2, mx - 2, 0, mx + 2.4, 0, mx + 2.6, 6.2]); FS(ctx, '#E3D9C4', C.ink, o * 0.7); L(ctx, mx, 1, mx, 6.2, C.ink, 0.7 * k.u); }
+      L(ctx, mx + 2.6, -7, 10.4, -11.5, C.blue, 2.2); L(ctx, mx + 2.6, -4.6, 11.4, -6, C.blue, 2.0);
+      O(ctx, mx, -11.4, 2.4); FS(ctx, '#D8C4A4', C.ink, o * 0.8);
+      ctx.save(); ctx.translate(mx, -13); ctx.beginPath(); ctx.moveTo(-5.4, -0.4); ctx.quadraticCurveTo(0, -1.6, 5.4, -0.4); ctx.lineTo(0, 1.8); ctx.closePath(); FS(ctx, C.ink, null, 0);
+      ctx.beginPath(); ctx.moveTo(-2.6, -1); ctx.bezierCurveTo(-2.6, -3.6, 2.6, -3.6, 2.6, -1); ctx.closePath(); FS(ctx, C.ink, null, 0); ctx.restore();
+      if (k.lod === 0) { ctx.beginPath(); ctx.moveTo(-22, 15); ctx.lineTo(-12, 15); ctx.moveTo(12, 15.5); ctx.lineTo(21, 15.5); ctx.strokeStyle = 'rgba(250,248,242,0.9)'; ctx.lineWidth = 0.8 * k.u; ctx.stroke(); }
+      ctx.restore();
+    },
+    // SARATOGA: one autumn oak: a big round crown on a short trunk. Ochre with rust shade on warm paper (mid on light).
+    saratoga: function (ctx, k) {
+      var o = ol9(k), i;
+      fill9(ctx, I9.warm); hl9(ctx, k, -26, -26, 26, 14, 3.2, 'rgba(122,85,18,0.14)');
+      P(ctx, [-26, 15, -10, 13.6, 8, 14.6, 26, 13.4, 26, 26, -26, 26]); FS(ctx, '#C9AE74', C.ink, o);
+      P(ctx, [-5.5, 16, -2.4, 11, -2, 0, 2, 0, 2.4, 11, 5.5, 16]); FS(ctx, I9.bark, C.ink, o);
+      var lb = [[-9, -5, 9], [9, -5, 9], [0, -12, 10.5], [-4, 1, 7.5], [5, 1, 7.5], [-12, -12, 6.5], [11, -12, 6.5], [0, -18, 6]];
+      lobes9(ctx, lb); ctx.strokeStyle = C.ink; ctx.lineWidth = o * 2; ctx.stroke(); ctx.fillStyle = I9.crown; ctx.fill();
+      ctx.save(); lobes9(ctx, lb); ctx.clip();
+      if (k.lod < 2) { ctx.beginPath(); for (i = 0; i < lb.length; i++) { var lx = lb[i][0] - lb[i][2] * 0.3, ly = lb[i][1] - lb[i][2] * 0.34, rr = lb[i][2] * 0.6; ctx.moveTo(lx + rr, ly); ctx.arc(lx, ly, rr, 0, TAU); } ctx.fillStyle = I9.crownLt; ctx.fill(); }
+      var shade = function () { ctx.beginPath(); ctx.moveTo(-26, 6); ctx.quadraticCurveTo(4, 4, 9, -7); ctx.quadraticCurveTo(14, -16, 26, -19); ctx.lineTo(26, 26); ctx.lineTo(-26, 26); ctx.closePath(); };
+      shade(); ctx.fillStyle = I9.crownDk; ctx.fill();
+      if (k.lod < 2) { shade(); hatch9(ctx, k, -26, -22, 26, 12, 2.2, 0.35); }
+      ctx.restore();
+      if (k.lod === 0) { ctx.fillStyle = I9.crownDk; [[-18, 9], [16, 7.5], [20, 11], [-21, 12]].forEach(function (p) { P(ctx, [p[0] - 1, p[1], p[0], p[1] - 0.8, p[0] + 1, p[1], p[0], p[1] + 0.8]); ctx.fill(); }); }
+    },
+    // STONY POINT: a crescent moon over the black rock headland with a bare flagstaff (no flag). Night ink ground.
+    stonypoint: function (ctx, k) {
+      var o = ol9(k);
+      fill9(ctx, I9.night); hl9(ctx, k, -26, -26, 26, 6, 2.6, 'rgba(210,216,230,0.10)');
+      O(ctx, -9, -11, 7.2); ctx.fillStyle = I9.moon; ctx.fill(); O(ctx, -5.6, -13.4, 6.4); ctx.fillStyle = I9.night; ctx.fill();
+      if (k.lod < 2) { ctx.beginPath(); for (var y = 12; y < 25; y += 2.6) { ctx.moveTo(-22, y); ctx.lineTo(-15, y); } ctx.strokeStyle = 'rgba(243,240,224,0.5)'; ctx.lineWidth = 0.7 * k.u; ctx.stroke(); }
+      var rock = [-26, 13, -14, 10, -6, 4, 0, -1, 7, -3, 13, -1.5, 17, 4, 21, 9, 26, 10, 26, 26, -26, 26];
+      P(ctx, rock); FS(ctx, I9.rock, C.ink, o);
+      if (k.lod < 2) { P(ctx, [-14, 10, -6, 4, 0, -1, -3, 9]); ctx.fillStyle = I9.rockLt; ctx.fill(); }
+      ctx.beginPath(); ctx.moveTo(-26, 13); ctx.lineTo(-14, 10); ctx.lineTo(-6, 4); ctx.lineTo(0, -1); ctx.lineTo(7, -3); ctx.strokeStyle = 'rgba(238,236,222,0.9)'; ctx.lineWidth = (k.lod === 2 ? 1.2 : 0.9) * k.u; ctx.stroke();
+      L(ctx, 8, -2.6, 8, -20, I9.moon, (k.lod === 2 ? 1.2 : 1) * k.u);
+      L(ctx, 6, -2.6, 10, -2.6, I9.moon, 0.9 * k.u);
+      O(ctx, 8, -20.5, k.lod === 2 ? 1.3 : 0.9); ctx.fillStyle = I9.moon; ctx.fill();
+    },
+    // MARION: the Swamp Fox: a fox's head, front view (a downward triangle, two tall ears, pale cheeks), on swamp green.
+    marion: function (ctx, k) {
+      var o = ol9(k), i;
+      fill9(ctx, I9.swamp); hl9(ctx, k, -26, -26, 26, 26, 3, 'rgba(20,30,20,0.16)');
+      ctx.save(); ctx.translate(0, 1.5); ctx.scale(0.88, 0.88);
+      P(ctx, [-14.5, -4, -15, -21, -4, -10]); FS(ctx, I9.fox, C.ink, o);
+      P(ctx, [14.5, -4, 15, -21, 4, -10]); FS(ctx, I9.foxDk, C.ink, o);
+      if (k.lod < 2) { P(ctx, [-13, -6, -13.6, -17.5, -6.5, -10]); ctx.fillStyle = C.ink; ctx.fill(); P(ctx, [13, -6, 13.6, -17.5, 6.5, -10]); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-12.6, -8); ctx.lineTo(-11, -14); ctx.moveTo(-10.6, -8.6); ctx.lineTo(-9.6, -12); ctx.moveTo(12.6, -8); ctx.lineTo(11, -14); ctx.moveTo(10.6, -8.6); ctx.lineTo(9.6, -12); ctx.strokeStyle = 'rgba(241,230,207,0.75)'; ctx.lineWidth = 0.6 * k.u; ctx.stroke(); }
+      var hd = [-6, -11, 0, -12, 6, -11, 13, -5, 17, 2, 12, 4.5, 4, 15, 0, 18, -4, 15, -12, 4.5, -17, 2, -13, -5];
+      P(ctx, hd); FS(ctx, I9.fox, C.ink, o);
+      ctx.save(); P(ctx, hd); ctx.clip(); P(ctx, [0.5, -13, 26, -13, 26, 20, 0.5, 20]); ctx.fillStyle = I9.foxDk; ctx.globalAlpha = 0.55; ctx.fill(); ctx.globalAlpha = 1;
+      if (k.lod < 2) hatchPath(ctx, 0, -13, 20, 18, 2 * k.u, 0.35, 0.55 * k.u);
+      if (k.lod === 0) { ctx.beginPath(); for (i = 0; i < 6; i++) { var fx = -9 + i * 3.4; ctx.moveTo(fx, -9.6); ctx.lineTo(fx * 0.8, -6.6); } ctx.strokeStyle = 'rgba(241,230,207,0.3)'; ctx.lineWidth = 0.5 * k.u; ctx.stroke(); }
+      ctx.restore();
+      P(ctx, [-17, 2, -12, 4.5, -4, 15, -2.4, 9, -7.4, 2.6, -12, 0.6]); FS(ctx, C.paper, C.ink, o * 0.8);
+      P(ctx, [17, 2, 12, 4.5, 4, 15, 2.4, 9, 7.4, 2.6, 12, 0.6]); FS(ctx, '#DCCFB4', C.ink, o * 0.8);
+      if (k.lod < 2) { ctx.beginPath(); ctx.moveTo(-15, 2.8); ctx.lineTo(-17.6, 4.4); ctx.moveTo(-13, 4); ctx.lineTo(-15, 6.4); ctx.moveTo(15, 2.8); ctx.lineTo(17.6, 4.4); ctx.moveTo(13, 4); ctx.lineTo(15, 6.4); ctx.strokeStyle = C.ink; ctx.lineWidth = 0.7 * k.u; ctx.stroke(); }
+      E(ctx, 0, 16, 2.4, 1.8); FS(ctx, C.ink, null, 0);
+      var ew = k.lod === 2 ? 1.6 : 1.3;
+      for (i = -1; i <= 1; i += 2) {
+        ctx.save(); ctx.translate(i * 5.4, -3); ctx.rotate(i * 0.42);
+        E(ctx, 0, 0, 2.8, ew); FS(ctx, k.lod === 2 ? C.paper : I9.foxEye, C.ink, o * 0.8);
+        if (k.lod < 2) { E(ctx, 0, 0, 0.5, ew * 0.9); ctx.fillStyle = C.ink; ctx.fill(); }
+        ctx.restore();
+      }
+      if (k.lod < 2) { ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(-1, 12); ctx.moveTo(2, 0); ctx.lineTo(1, 12); ctx.strokeStyle = 'rgba(43,33,24,0.45)'; ctx.lineWidth = 0.6 * k.u; ctx.stroke(); }
+      ctx.restore();
+    },
+    // COWPENS: a cow's head, front view (a wide horn bar over a long face, a paper blaze), charcoal on pale red clay
+    // with a low ochre sun behind. Dark on light, warm; the horns make a T where the fox makes a V.
+    cowpens: function (ctx, k) {
+      var o = ol9(k);
+      fill9(ctx, I9.clay); hl9(ctx, k, -26, -26, 26, 26, 3.2, 'rgba(122,60,30,0.12)');
+      O(ctx, 0, 9, 18.5); FS(ctx, I9.sun, null, 0);
+      if (k.lod < 2) { ctx.save(); O(ctx, 0, 9, 18.5); ctx.clip(); hl9(ctx, k, -19, -10, 19, 9, 2.4, 'rgba(122,60,30,0.25)'); ctx.restore(); }
+      band9(ctx, '#B98F69', 9, 26); L(ctx, -26, 9, 26, 9, C.ink, o);
+      if (k.lod < 2) hl9(ctx, k, -26, 9, 26, 26, 2.6, 'rgba(70,40,20,0.25)');
+      ctx.save(); ctx.translate(0, 2.5); ctx.scale(0.86, 0.86);
+      ctx.beginPath();
+      ctx.moveTo(-6, -8); ctx.quadraticCurveTo(-14, -8.6, -18.5, -13); ctx.quadraticCurveTo(-21.6, -16.6, -20.5, -21); ctx.quadraticCurveTo(-17.6, -15.6, -12.4, -12.6); ctx.quadraticCurveTo(-9, -11.4, -6, -12); ctx.closePath();
+      ctx.moveTo(6, -8); ctx.quadraticCurveTo(14, -8.6, 18.5, -13); ctx.quadraticCurveTo(21.6, -16.6, 20.5, -21); ctx.quadraticCurveTo(17.6, -15.6, 12.4, -12.6); ctx.quadraticCurveTo(9, -11.4, 6, -12); ctx.closePath();
+      FS(ctx, I9.horn, C.ink, o);
+      P(ctx, [-7, -6, -15, -5, -16, -2, -8, -1.5]); FS(ctx, I9.cowLt, C.ink, o);
+      P(ctx, [7, -6, 15, -5, 16, -2, 8, -1.5]); FS(ctx, I9.cow, C.ink, o);
+      var hd = function () { ctx.beginPath(); ctx.moveTo(-8, -11.5); ctx.quadraticCurveTo(0, -14.2, 8, -11.5); ctx.lineTo(7.6, -3); ctx.quadraticCurveTo(6.4, 6, 5.6, 11.5); ctx.lineTo(-5.6, 11.5); ctx.quadraticCurveTo(-6.4, 6, -7.6, -3); ctx.closePath(); };
+      hd(); FS(ctx, I9.cow, C.ink, o);
+      if (k.lod < 2) { ctx.save(); hd(); ctx.clip(); ctx.fillStyle = I9.cowLt; ctx.fillRect(-9, -15, 6.5, 28); if (k.lod === 0) { hd(); hatchPath(ctx, 1, -14, 9, 12, 2 * k.u, 0.4, 0.5 * k.u); } ctx.restore(); }
+      P(ctx, [-3, -12.4, 3, -12.4, 1.8, -4, 0.8, 4, -0.8, 4, -1.8, -4]); FS(ctx, C.paper, null, 0);
+      E(ctx, 0, 11.5, 6.8, 4.4); FS(ctx, I9.muzzle, C.ink, o);
+      ctx.fillStyle = C.ink; E(ctx, -2.6, 11.8, 1.2, 1.6); ctx.fill(); E(ctx, 2.6, 11.8, 1.2, 1.6); ctx.fill();
+      ctx.fillStyle = k.lod === 2 ? C.paper : C.ink; E(ctx, -5.2, -3.4, 1.2, 1.4); ctx.fill(); E(ctx, 5.2, -3.4, 1.2, 1.4); ctx.fill();
+      if (k.lod < 2) { ctx.fillStyle = C.paper; ctx.fillRect(-5.6, -4.2, 0.7, 0.7); ctx.fillRect(4.8, -4.2, 0.7, 0.7); }
+      ctx.restore();
+    },
+    // YORKTOWN: a siege mortar cocked up on its timber bed, its shell arcing away on a dotted trail, an ochre flash
+    // at the mouth. Charcoal on powder grey (dark on mid-light): the only bottom-heavy shape.
+    yorktown: function (ctx, k) {
+      var o = ol9(k);
+      fill9(ctx, I9.powder); hl9(ctx, k, -26, -26, 26, 26, 3, 'rgba(60,50,40,0.13)');
+      band9(ctx, '#B3A78F', 16, 26); L(ctx, -26, 16, 26, 16, C.ink, o);
+      ctx.save(); ctx.setLineDash([2 * k.u, 1.8 * k.u]); ctx.beginPath(); ctx.moveTo(4, -6); ctx.quadraticCurveTo(8, -21, 13, -15); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.0 * k.u; ctx.stroke(); ctx.restore();
+      O(ctx, 13.4, -14, k.lod === 2 ? 2.8 : 2.3); FS(ctx, C.ink, null, 0);
+      if (k.lod < 2) { L(ctx, 14.4, -15.8, 16, -18.4, C.ink, 0.8 * k.u); O(ctx, 16.4, -19, 1); ctx.fillStyle = I9.flash; ctx.fill(); }
+      P(ctx, [-15, 8, 13, 8, 14, 17, -16, 17]); FS(ctx, I9.bed, C.ink, o);
+      if (k.lod < 2) { L(ctx, -15.5, 12.5, 13.5, 12.5, 'rgba(43,33,24,0.6)', 0.7 * k.u); ctx.fillStyle = C.ink; O(ctx, -11, 14.8, 0.9); ctx.fill(); O(ctx, 9, 14.8, 0.9); ctx.fill(); }
+      ctx.save(); ctx.translate(-1, 5); ctx.rotate(-Math.PI / 4);
+      ctx.beginPath(); ctx.arc(-4, 0, 8, Math.PI / 2, Math.PI * 1.5); ctx.lineTo(4, -7); ctx.lineTo(7.4, -9.4); ctx.lineTo(9, -9.4); ctx.lineTo(9, 9.4); ctx.lineTo(7.4, 9.4); ctx.lineTo(4, 7); ctx.closePath();
+      FS(ctx, I9.iron, C.ink, o);
+      if (k.lod < 2) { L(ctx, -3, -7.8, -3, 7.8, 'rgba(241,230,207,0.4)', 0.9 * k.u); L(ctx, 3, -7, 3, 7, 'rgba(241,230,207,0.4)', 0.9 * k.u); ctx.beginPath(); ctx.arc(-4, 0, 6, Math.PI * 1.1, Math.PI * 1.45); ctx.strokeStyle = 'rgba(241,230,207,0.45)'; ctx.lineWidth = 1.0 * k.u; ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(9, -6); ctx.lineTo(12.6, -4.6); ctx.lineTo(11.6, -1.6); ctx.lineTo(14.6, 0); ctx.lineTo(11.6, 1.6); ctx.lineTo(12.6, 4.6); ctx.lineTo(9, 6); ctx.closePath(); FS(ctx, I9.flash, C.ink, o * 0.8);
+      E(ctx, 9, 0, 1.8, 9); FS(ctx, '#0A0908', C.ink, o * 0.7);
+      ctx.restore();
+      O(ctx, -1, 5, k.lod === 2 ? 2 : 1.6); FS(ctx, C.charcoal, C.ink, o * 0.7);
     }
-    fan(ctx, -17, 15, 7, -Math.PI * 0.95, -Math.PI * 0.2, 9, SW.palm, 0.8);
-    ctx.fillStyle = SW.fog; ctx.fillRect(-24, 10, 48, 3);
-  };
-  VIGNETTE.cowpens = function (ctx) {
-    // open longleaf pines on a winter morning: tall bare trunks, tufted crowns, wiregrass, a rail pen
-    hatchRect(ctx, -24, -24, 24, 2, 3.2, 'rgba(47,74,107,0.12)', 0.7);
-    ctx.fillStyle = 'rgba(218,180,100,0.25)'; ctx.fillRect(-24, -2, 48, 5);
-    P(ctx, [-24, 3, -6, 1, 12, 3, 24, 2, 24, 24, -24, 24]); FS(ctx, PW.hill, C.ink, 0.9);
-    var tr = [[-14, -13, 1.1], [-2, -18, 1.3], [11, -11, 1.0]];
-    for (var i = 0; i < tr.length; i++) {
-      var t = tr[i]; L(ctx, t[0], 6, t[0], t[1], C.ink, 2.4 * t[2]); L(ctx, t[0], 6, t[0], t[1], PW.bark, 1.0 * t[2]);
-      var tf = [[-3.2, 4.5], [3, 2.5], [-2.4, -0.5], [0.4, -3.4]];
-      for (var k = 0; k < tf.length; k++) { var bx = t[0] + tf[k][0] * t[2], by = t[1] + tf[k][1]; L(ctx, t[0], by + 1.5, bx, by, C.ink, 0.9); needleBurst(ctx, bx, by, 2.2 * t[2], k % 2 ? PW.needleDk : PW.needle, 0.7); }
-    }
-    ctx.beginPath(); for (var g = -20; g < 22; g += 3.4) { ctx.moveTo(g, 9 + (g % 2)); ctx.lineTo(g + 1, 6.5); ctx.moveTo(g + 1.6, 9); ctx.lineTo(g + 2.2, 6.8); } ctx.strokeStyle = 'rgba(150,120,50,0.6)'; ctx.lineWidth = 0.7; ctx.stroke();
-    ctx.beginPath(); for (var r2 = 0; r2 < 3; r2++) { ctx.moveTo(-22, 19 - r2 * 2.6); ctx.lineTo(22, 19 - r2 * 2.6); } ctx.strokeStyle = C.ink; ctx.lineWidth = 1.3; ctx.stroke();
-    ctx.beginPath(); for (i = -20; i <= 20; i += 8) { ctx.moveTo(i, 20.5); ctx.lineTo(i, 12.5); } ctx.lineWidth = 1.6; ctx.stroke();
-  };
-  VIGNETTE.yorktown = function (ctx) {
-    // the siege: an earth parapet with gabions and a gun in its embrasure, the river beyond with a French ship (plain white ensign)
-    hatchRect(ctx, -24, -24, 24, -4, 3.2, 'rgba(122,85,18,0.16)', 0.7);
-    ctx.fillStyle = C.water; ctx.fillRect(-24, -4, 48, 9); hatchRect(ctx, -24, -4, 24, 5, 2.2, 'rgba(43,33,24,0.28)', 0.6);
-    mast(ctx, -2, -4, -19, [[0.4, 4.4], [0.72, 3.4]], 1.0); mast(ctx, 6, -4, -16, [[0.4, 3.6], [0.72, 2.6]], 0.9); mast(ctx, -9, -4, -14, [[0.5, 2.6]], 0.8);
-    P(ctx, [-12, -6, 9, -6, 8, -2.5, -11, -2.5]); FS(ctx, C.charcoal, C.ink, 0.8);
-    P(ctx, [-12, -10.5, -16, -10.5, -16, -8, -12, -8]); FS(ctx, '#F4F0E4', C.ink, 0.6); L(ctx, -12, -11, -12, -6, C.ink, 0.6);
-    ctx.save(); ctx.globalAlpha = 0.85; cloud(ctx, [[12, -12, 4], [16, -13, 3.4], [19, -11, 3]], 0.7); ctx.restore();
-    // the parapet, gabions on its crest, the embrasure and the gun's muzzle
-    P(ctx, [-24, 6, 24, 6, 24, 24, -24, 24]); FS(ctx, YK.earth, C.ink, 1);
-    ctx.save(); P(ctx, [-24, 6, 24, 6, 24, 24, -24, 24]); hatchPath(ctx, -24, 6, 24, 24, 2.4, 0.3, 0.6); ctx.restore();
-    for (var i = 0; i < 7; i++) { var gx = -21 + i * 6.6; if (Math.abs(gx + 1) < 5) continue; P(ctx, [gx - 2.4, 6, gx + 2.4, 6, gx + 2.4, 0, gx - 2.4, 0]); FS(ctx, YK.wicker, C.ink, 0.8); L(ctx, gx - 2.4, 3, gx + 2.4, 3, 'rgba(43,33,24,0.6)', 0.6); }
-    P(ctx, [-6, 6, 4, 6, 1.5, 12, -3.5, 12]); FS(ctx, '#6E5E44', C.ink, 0.9);
-    O(ctx, -1, 9.6, 2.6); FS(ctx, C.charcoal, C.ink, 0.8); O(ctx, -1, 9.6, 1.1); ctx.fillStyle = '#111'; ctx.fill();
   };
 
-  //X8-END
+  // ---------- state badges: round marks that sit ON the ring line, outside the safe circle ----------
+  // badgeSize9(d): the badge diameter for an icon of diameter d (0.36 d, at least 11 px, at most 22 px; under 0.5 d)
+  function badgeSize9(d) { return Math.min(22, Math.max(11, d * 0.36)); }
+  // stateMarkAt(x, y, w, h, 'won' | 'lock') -> { x, y, size }: the badge centre for an icon in the box: 'won' at 1:30,
+  // 'lock' at 4:30, b/6 outside the icon's edge, so it covers the ring by about a third of its width and the picture not at all.
+  function stateMarkAt(x, y, w, h, which) {
+    var d = Math.min(w, h), b = badgeSize9(d), r = d / 2 + b / 6, a = which === 'lock' ? Math.PI / 4 : -Math.PI / 4;
+    return { x: x + w / 2 + Math.cos(a) * r, y: y + h / 2 + Math.sin(a) * r, size: b };
+  }
+  // wonSeal(ctx, cx, cy, size): a green seal with a paper tick and a paper rim, centred on cx, cy
+  function wonSeal(ctx, cx, cy, size) {
+    var r = size / 2;
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    O(ctx, cx, cy, r); ctx.fillStyle = C.paper; ctx.fill();
+    O(ctx, cx, cy, r - Math.max(0.75, size * 0.06)); FS(ctx, C.green, C.ink, Math.max(0.8, size * 0.05));
+    ctx.beginPath(); ctx.moveTo(cx - r * 0.42, cy + r * 0.02); ctx.lineTo(cx - r * 0.1, cy + r * 0.34); ctx.lineTo(cx + r * 0.46, cy - r * 0.32);
+    ctx.strokeStyle = C.paper; ctx.lineWidth = Math.max(1.6, size * 0.15); ctx.stroke();
+    ctx.restore();
+  }
+  // lockMark(ctx, cx, cy, size): a paper disc with an ink padlock, centred on cx, cy
+  function lockMark(ctx, cx, cy, size) {
+    var r = size / 2;
+    ctx.save(); ctx.lineJoin = 'round';
+    O(ctx, cx, cy, r - 0.5); FS(ctx, C.paper, C.ink, Math.max(1, size * 0.07));
+    ctx.beginPath(); ctx.arc(cx, cy - r * 0.1, r * 0.27, Math.PI, 0); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(1.2, size * 0.1); ctx.stroke();
+    ctx.fillStyle = C.ink; ctx.fillRect(cx - r * 0.44, cy - r * 0.12, r * 0.88, r * 0.62);
+    if (size >= 14) { ctx.fillStyle = C.paper; O(ctx, cx, cy + r * 0.12, r * 0.1); ctx.fill(); ctx.fillRect(cx - r * 0.04, cy + r * 0.12, r * 0.08, r * 0.22); }
+    ctx.restore();
+  }
+  // the locked state: drain the colour but keep every value (never an alpha dim)
+  function desaturate9(ctx, path) {
+    ctx.save(); path(); ctx.clip(); ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#808080'; ctx.fillRect(-1e4, -1e4, 2e4, 2e4); ctx.restore();
+  }
+
+  // vignette(ctx, placeId, x, y, w, h, opts): the campaign roundel in the box (top-left x, y).
+  //   opts.ring: true (default) | 'single' | false. v9 has one ink ring only, so true and 'single' draw the same.
+  //   opts.lod: force 0 | 1 | 2.   opts.locked: grey field (values kept), the lock badge at 4:30.
+  //   opts.won: the green seal at 1:30.   Badges sit on the ring line and reach past the box by up to about 0.2 d.
+  function vignette(ctx, id, x, y, w, h, opts) {
+    opts = opts || {};
+    var fn = PLACE9[id]; if (!fn) return;
+    var d = Math.min(w, h), cx = x + w / 2, cy = y + h / 2;
+    if (!(d >= 8)) return;
+    var k = k9(d); if (opts.lod === 0 || opts.lod === 1 || opts.lod === 2) k.lod = opts.lod;
+    var ring = opts.ring !== false, rw = Math.max(1.5, d * 0.06), rim = d >= 30 ? 1 : 0.75, R = d / 2;
+    ctx.save(); ctx.translate(cx, cy); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    O(ctx, 0, 0, R); ctx.fillStyle = C.paper; ctx.fill();
+    var rIn = ring ? R - rim - rw * 0.5 : R - 0.5;
+    ctx.save(); O(ctx, 0, 0, rIn); ctx.clip(); ctx.scale(k.s, k.s); fn(ctx, k); ctx.restore();
+    if (opts.locked) desaturate9(ctx, function () { O(ctx, 0, 0, rIn); });
+    if (ring) { O(ctx, 0, 0, R - rim - rw / 2); ctx.strokeStyle = C.ink; ctx.lineWidth = rw; ctx.stroke(); }
+    ctx.restore();
+    var m;
+    if (opts.won) { m = stateMarkAt(x, y, w, h, 'won'); wonSeal(ctx, m.x, m.y, m.size); }
+    if (opts.locked) { m = stateMarkAt(x, y, w, h, 'lock'); lockMark(ctx, m.x, m.y, m.size); }
+  }
+
+  // ---------- the six historic battle plates ----------
+  // A square engraved plate with chamfered corners: a 2 px ink edge, a bevel band (0.08 d: paper, or the medal's
+  // tint), an inner ink rule, the picture inside. Each battle is { g: ground, s: subject }; the subject is clipped
+  // a little outside the inner rule, so it may run through it onto the bevel.
+  function chamfer9(ctx, h, c) { P(ctx, [-h + c, -h, h - c, -h, h, -h + c, h, h - c, h - c, h, -h + c, h, -h, h - c, -h, -h + c]); }
+  var BATTLE9 = {
+    // BREED'S HILL: the earthen redoubt on the hill's crown, a rail fence at its foot, red coats climbing
+    'breeds-hill': {
+      g: function (ctx, k) { fill9(ctx, '#EDE3CB'); hl9(ctx, k, -26, -26, 26, 0, 3, 'rgba(43,33,24,0.10)'); },
+      s: function (ctx, k) {
+        var o = ol9(k), i;
+        P(ctx, [-26, 26, -26, 8, -14, 0, -6, -3, 6, -3, 16, 2, 26, 9, 26, 26]); FS(ctx, '#7F8C55', C.ink, o);
+        ctx.save(); P(ctx, [6, -3, 16, 2, 26, 9, 26, 26, 4, 26]); hatch9(ctx, k, 0, -4, 26, 26, 2.2, 0.35); ctx.restore();
+        P(ctx, [-11, -2, -8, -11, 8, -11, 11, -2]); FS(ctx, '#C8AE7C', C.ink, o);
+        P(ctx, [4, -11, 8, -11, 11, -2, 6, -2]); ctx.fillStyle = '#A88F60'; ctx.fill();
+        L(ctx, -8, -11, 8, -11, C.ink, o * 1.3);
+        if (k.lod < 2) { ctx.fillStyle = C.ink; ctx.fillRect(-3, -9.5, 2.2, 2); ctx.fillRect(2.6, -9.5, 2.2, 2); }
+        ctx.beginPath(); ctx.moveTo(-26, 7); ctx.lineTo(-6, 1); ctx.moveTo(-26, 10.5); ctx.lineTo(-6, 4.5); for (i = 0; i < 4; i++) { var fx = -23 + i * 5.6, fy = 6.2 - i * 1.7; ctx.moveTo(fx, fy - 2); ctx.lineTo(fx, fy + 5); }
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 1.1 * k.u; ctx.stroke();
+        var rc = [[8, 8], [13, 12], [18, 15.5]];
+        for (i = 0; i < rc.length; i++) { var x = rc[i][0], y = rc[i][1];
+          P(ctx, [x - 1.6, y + 4, x + 1.6, y + 4, x + 1.2, y - 2, x - 1.2, y - 2]); FS(ctx, C.red, C.ink, o * 0.7);
+          P(ctx, [x - 2.2, y - 2.2, x + 2.2, y - 2.2, x, y - 4.2]); FS(ctx, C.ink, null, 0);
+          L(ctx, x - 1, y - 1, x - 4.5, y - 6, C.ink, 0.9 * k.u);
+        }
+      }
+    },
+    // TRENTON: a gun aimed at the viewer down a snowy street between two snow-roofed gables
+    trenton: {
+      g: function (ctx, k) { fill9(ctx, '#DDE2E4'); band9(ctx, '#F7F5EE', -2, 26); hl9(ctx, k, -26, -26, 26, -2, 2.6, 'rgba(60,80,100,0.16)'); },
+      s: function (ctx, k) {
+        var o = ol9(k);
+        P(ctx, [-26, 14, -26, -6, -9, -2, -9, 4]); FS(ctx, C.stone, C.ink, o);
+        P(ctx, [-26, -6, -18, -17, -9, -2]); FS(ctx, C.snow, C.ink, o);
+        P(ctx, [26, 14, 26, -6, 9, -2, 9, 4]); FS(ctx, C.stoneDk, C.ink, o);
+        P(ctx, [26, -6, 18, -17, 9, -2]); FS(ctx, C.snow, C.ink, o);
+        if (k.lod < 2) { ctx.fillStyle = C.ink; ctx.fillRect(-21, 0, 3, 4); ctx.fillRect(18, 0, 3, 4); ctx.fillStyle = I9.lamp; ctx.fillRect(-20.4, 0.6, 1.8, 2.8); }
+        var wr = 6.4;
+        for (var s = -1; s <= 1; s += 2) {
+          O(ctx, s * 8.5, 10, wr); FS(ctx, C.paper, C.ink, o * 1.6);
+          ctx.beginPath(); for (var a = 0; a < 3; a++) { var an = a / 3 * Math.PI + 0.3; ctx.moveTo(s * 8.5 + Math.cos(an) * wr, 10 + Math.sin(an) * wr); ctx.lineTo(s * 8.5 - Math.cos(an) * wr, 10 - Math.sin(an) * wr); }
+          ctx.strokeStyle = C.ink; ctx.lineWidth = 1 * k.u; ctx.stroke();
+          O(ctx, s * 8.5, 10, 1.6); FS(ctx, C.ink, null, 0);
+        }
+        P(ctx, [-4.6, 3, 4.6, 3, 4, 14, -4, 14]); FS(ctx, C.charcoal, C.ink, o);
+        O(ctx, 0, 4, 5.4); FS(ctx, C.charcoal, C.ink, o); O(ctx, 0, 4, 3.6); FS(ctx, '#55504A', C.ink, o * 0.6); O(ctx, 0, 4, 2.2); FS(ctx, '#0A0908', null, 0);
+        if (k.lod < 2) { ctx.beginPath(); ctx.arc(0, 4, 4.6, Math.PI * 1.05, Math.PI * 1.45); ctx.strokeStyle = 'rgba(241,230,207,0.6)'; ctx.lineWidth = 0.8 * k.u; ctx.stroke(); }
+        P(ctx, [14, 20, 18, 20, 17.4, 11, 14.6, 11]); FS(ctx, C.blue, C.ink, o * 0.7); O(ctx, 16, 9.4, 1.8); FS(ctx, '#D8C4A4', C.ink, o * 0.6);
+        P(ctx, [12.6, 8.4, 19.4, 8.4, 16, 6.6]); FS(ctx, C.ink, null, 0);
+      }
+    },
+    // BEMIS HEIGHTS: Arnold's boot (the Boot Monument): a riding boot with its spur, autumn leaves, a log wall behind
+    'bemis-heights': {
+      g: function (ctx, k) { fill9(ctx, '#F0E3C2'); hl9(ctx, k, -26, -26, 26, -8, 3, 'rgba(122,85,18,0.12)'); },
+      s: function (ctx, k) {
+        var o = ol9(k), i;
+        // a low log breastwork behind (Breymann's redoubt), pale enough that the boot stands clear of it
+        for (i = 0; i < 2; i++) { var ly = -8 + i * 5.4; P(ctx, [-26, ly, 26, ly, 26, ly + 5, -26, ly + 5]); FS(ctx, i ? '#B39470' : '#C7AA85', C.ink, o * 0.8); if (k.lod < 2) { O(ctx, -22 + i * 3, ly + 2.5, 1.5); ctx.strokeStyle = 'rgba(43,33,24,0.55)'; ctx.lineWidth = 0.6 * k.u; ctx.stroke(); } }
+        band9(ctx, '#D8B97A', 2.8, 26); L(ctx, -26, 2.8, 26, 2.8, C.ink, o);
+        var lv = [[-19, 8, C.rust], [-14, 19, I9.crown], [16, 7, C.rust], [19, 18, I9.crown], [-21, 14, C.rustDk], [11, 21, C.rust]];
+        if (k.lod === 2) lv = lv.slice(0, 4);
+        for (i = 0; i < lv.length; i++) { var p = lv[i]; ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(i * 1.3); P(ctx, [-3.4, 0, 0, -2, 3.4, 0, 0, 2]); FS(ctx, p[2], C.ink, o * 0.7); ctx.restore(); }
+        // the riding boot in profile, toe to the left: a tall shaft, the ankle, the foot, a stacked heel
+        var bt = function () { ctx.beginPath(); ctx.moveTo(-3.6, -15); ctx.lineTo(6.4, -15); ctx.lineTo(6, 4); ctx.quadraticCurveTo(6.4, 9, 7, 11); ctx.lineTo(7, 15); ctx.lineTo(2, 15); ctx.lineTo(1.6, 14); ctx.lineTo(-11, 14.6); ctx.quadraticCurveTo(-15, 14.6, -14.6, 11.8); ctx.quadraticCurveTo(-13.6, 9, -6, 7.6); ctx.quadraticCurveTo(-3, 6, -3, 2); ctx.closePath(); };
+        bt(); FS(ctx, '#2E241C', C.ink, o);
+        ctx.save(); bt(); ctx.clip(); ctx.fillStyle = '#54453A'; ctx.fillRect(-16, -16, 4.6 + 11, 2); ctx.fillRect(-4, -16, 2.6, 32);
+        ctx.beginPath(); ctx.moveTo(-14, 11.4); ctx.quadraticCurveTo(-11, 8.8, -5, 8.4); ctx.strokeStyle = 'rgba(241,230,207,0.5)'; ctx.lineWidth = 0.8 * k.u; ctx.stroke(); ctx.restore();
+        // the turned-down cuff, tan
+        P(ctx, [-4.6, -20, 7.4, -20, 7, -13.6, -4.2, -13.6]); FS(ctx, '#A57C52', C.ink, o);
+        if (k.lod < 2) L(ctx, -4.2, -16.8, 7.2, -16.8, 'rgba(43,33,24,0.5)', 0.7 * k.u);
+        // the spur at the heel: strap, neck and an ochre rowel
+        L(ctx, 6.6, 11, 11.2, 10.4, C.ink, 1.6 * k.u); L(ctx, 6.6, 11, 11.2, 10.4, I9.gold, 0.8 * k.u);
+        O(ctx, 12.4, 10.2, 2.4); FS(ctx, I9.gold, C.ink, o * 0.8);
+        if (k.lod < 2) { O(ctx, 12.4, 10.2, 0.7); ctx.fillStyle = C.ink; ctx.fill(); }
+      }
+    },
+    // STONY POINT: a socket bayonet point up, large, before the rock and its bare flagstaff, a crescent moon
+    'stony-point': {
+      g: function (ctx, k) { fill9(ctx, I9.night); hl9(ctx, k, -26, -26, 26, 26, 2.6, 'rgba(210,216,230,0.09)'); },
+      s: function (ctx, k) {
+        var o = ol9(k);
+        O(ctx, 12, -13, 5.4); ctx.fillStyle = I9.moon; ctx.fill(); O(ctx, 14.6, -14.8, 4.8); ctx.fillStyle = I9.night; ctx.fill();
+        P(ctx, [-26, 12, -20, 6, -15, 2, -10, 1, -5, 4, 26, 13, 26, 26, -26, 26]); FS(ctx, I9.rock, C.ink, o);
+        L(ctx, -26, 12, -15, 2, 'rgba(238,236,222,0.8)', 0.9 * k.u);
+        L(ctx, -12, 1.4, -12, -12, I9.moon, 1 * k.u);
+        P(ctx, [0.4, -22, 3, -4, 3.4, 3, -0.6, 3, -1.8, -4]); FS(ctx, I9.steel, C.ink, o);
+        P(ctx, [0.4, -22, 3, -4, 3.4, 3, 1.4, 3]); ctx.fillStyle = I9.steelDk; ctx.fill();
+        L(ctx, 0.4, -22, 1.4, 3, C.ink, 0.6 * k.u);
+        P(ctx, [-0.6, 3, 3.4, 3, 3.2, 6, 5.6, 6, 5.6, 7.6, 3.2, 7.6, 3.2, 10, -0.4, 10]); FS(ctx, I9.steelDk, C.ink, o);
+        P(ctx, [-0.6, 10, 4.2, 10, 5.8, 26, -1.6, 26]); FS(ctx, '#2A2520', C.ink, o);
+        P(ctx, [0.6, 10, 2.2, 10, 2.6, 26, 0.2, 26]); ctx.fillStyle = '#7A5E40'; ctx.fill();
+        if (k.lod < 2) { ctx.beginPath(); ctx.moveTo(-0.6, -2); ctx.lineTo(0.4, -20); ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 0.7 * k.u; ctx.stroke(); }
+      }
+    },
+    // COWPENS: a curved cavalry sabre across the rails of a cattle pen
+    cowpens: {
+      g: function (ctx, k) { fill9(ctx, I9.clay); hl9(ctx, k, -26, -26, 26, 26, 3.2, 'rgba(122,60,30,0.12)'); },
+      s: function (ctx, k) {
+        var o = ol9(k), i;
+        for (i = 0; i < 3; i++) { var ry = -6 + i * 8; P(ctx, [-26, ry, 26, ry - 2, 26, ry + 1, -26, ry + 3]); FS(ctx, C.ochreDk, C.ink, o * 0.8); }
+        [-15, 14].forEach(function (px) { P(ctx, [px - 2, 26, px - 2, -12, px + 2, -12, px + 2, 26]); FS(ctx, C.ochreDk, C.ink, o * 0.8); });
+        ctx.beginPath(); ctx.moveTo(-9, 11); ctx.quadraticCurveTo(4, 2, 20, -20); ctx.quadraticCurveTo(10, -3, -7, 14); ctx.closePath(); FS(ctx, I9.steel, C.ink, o);
+        if (k.lod < 2) { ctx.beginPath(); ctx.moveTo(-8, 12.4); ctx.quadraticCurveTo(6, 1, 19, -18.6); ctx.strokeStyle = I9.steelDk; ctx.lineWidth = 0.9 * k.u; ctx.stroke(); }
+        ctx.beginPath(); ctx.moveTo(-11, 9.5); ctx.lineTo(-4.6, 15.5); ctx.quadraticCurveTo(-8, 24, -17, 21); ctx.strokeStyle = C.ink; ctx.lineWidth = 2.6 * k.u; ctx.stroke(); ctx.strokeStyle = C.ochre; ctx.lineWidth = 1.2 * k.u; ctx.stroke();
+        P(ctx, [-9.6, 13.4, -7, 15.8, -14.6, 22, -16.6, 19.6]); FS(ctx, C.ochre, C.ink, o);
+        O(ctx, -16.4, 21.4, 1.6); FS(ctx, C.ochreDk, C.ink, o * 0.7);
+      }
+    },
+    // REDOUBT No. 10: a felling axe biting into pointed palisade stakes, fascines at the foot, night only at the top
+    'redoubt-10': {
+      g: function (ctx) { fill9(ctx, '#CFC6B4'); band9(ctx, I9.night, -26, -15); },
+      s: function (ctx, k) {
+        var o = ol9(k), i;
+        for (i = 0; i < 6; i++) { var sx = -20 + i * 8; P(ctx, [sx - 3.4, 14, sx - 3.4, -9, sx, -15 + (i % 2) * 2, sx + 3.4, -9, sx + 3.4, 14]); FS(ctx, i === 3 ? '#B38E5C' : I9.wood, C.ink, o);
+          if (k.lod < 2) { P(ctx, [sx + 0.6, 14, sx + 0.6, -12, sx + 3.4, -9, sx + 3.4, 14]); ctx.fillStyle = 'rgba(43,33,24,0.3)'; ctx.fill(); } }
+        for (i = 0; i < 2; i++) { var fy = 15 + i * 5; P(ctx, [-26, fy, 26, fy, 26, fy + 4.6, -26, fy + 4.6]); FS(ctx, '#A68C5E', C.ink, o * 0.8); if (k.lod < 2) { ctx.beginPath(); for (var b = -22; b < 26; b += 9) { ctx.moveTo(b, fy); ctx.lineTo(b, fy + 4.6); } ctx.strokeStyle = C.ink; ctx.lineWidth = 0.8 * k.u; ctx.stroke(); hl9(ctx, k, -26, fy, 26, fy + 4.6, 2, 'rgba(43,33,24,0.35)'); } }
+        ctx.save(); ctx.translate(5, -4); ctx.rotate(-0.5);
+        P(ctx, [-1.2, -1, 1.2, -1, 1.6, 26, -1.6, 26]); FS(ctx, '#C7A26E', C.ink, o);
+        P(ctx, [-3, -4, 3, -4, 3, 4, -3, 4]); FS(ctx, '#55504A', C.ink, o);
+        ctx.beginPath(); ctx.moveTo(-3, -4); ctx.lineTo(-11, -8); ctx.quadraticCurveTo(-13.4, 0, -11, 8); ctx.lineTo(-3, 4); ctx.closePath(); FS(ctx, I9.steel, C.ink, o);
+        if (k.lod < 2) { P(ctx, [-3, 0, -11, 1, -11, 8, -3, 4]); ctx.fillStyle = 'rgba(80,88,92,0.35)'; ctx.fill(); ctx.beginPath(); ctx.moveTo(-10.4, -6.6); ctx.quadraticCurveTo(-12.4, 0, -10.4, 6.6); ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 0.8 * k.u; ctx.stroke(); }
+        ctx.restore();
+        if (k.lod < 2) { ctx.beginPath(); ctx.moveTo(-1.6, -7); ctx.lineTo(-4.4, -10); ctx.moveTo(-1, -4); ctx.lineTo(-4.6, -3.4); ctx.strokeStyle = C.ink; ctx.lineWidth = 0.7 * k.u; ctx.stroke(); }
+      }
+    }
+  };
+  function medal9(m) { return m === 3 || m === 'gold' ? 3 : m === 2 || m === 'silver' ? 2 : m === 1 || m === 'bronze' ? 1 : 0; }
+  var MEDAL9 = [null, ['B', I9.bronze], ['S', I9.silver], ['G', I9.gold]];
+  // medalTab(ctx, cx, cy, size, medal): the round lettered tab (B / S / G) in the medal's tint, centred on cx, cy
+  function medalTab(ctx, cx, cy, size, medal) {
+    var m = medal9(medal); if (!m) return;
+    var r = size / 2;
+    ctx.save();
+    O(ctx, cx, cy, r); FS(ctx, MEDAL9[m][1], C.ink, Math.max(1, size * 0.09));
+    if (m === 3 && size >= 12) { ctx.beginPath(); ctx.arc(cx, cy, r * 0.74, Math.PI * 1.1, Math.PI * 1.6); ctx.strokeStyle = 'rgba(241,230,207,0.85)'; ctx.lineWidth = Math.max(0.8, size * 0.06); ctx.stroke(); }
+    ctx.fillStyle = m === 2 ? C.ink : C.paper; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold ' + Math.max(7, Math.round(size * 0.62)) + 'px ' + NUM_FONT; ctx.fillText(MEDAL9[m][0], cx, cy + size * 0.05);
+    ctx.restore();
+  }
+  // battleIcon(ctx, id, x, y, w, h, opts): the historic battle plate in the box (top-left x, y), square at
+  //   d = min(w, h), centred. opts.medal: null | 'bronze' | 'silver' | 'gold' (or 0-3): the bevel band takes the tint
+  //   and the lettered tab (0.26 d, at least 11 px) hangs centred on the bottom edge, half outside. opts.lod forces a level.
+  function battleIcon(ctx, id, x, y, w, h, opts) {
+    opts = opts || {};
+    var B = BATTLE9[id]; if (!B) return;
+    var d = Math.min(w, h), cx = x + w / 2, cy = y + h / 2; if (!(d >= 12)) return;
+    var k = k9(d); if (opts.lod === 0 || opts.lod === 1 || opts.lod === 2) k.lod = opts.lod;
+    var m = medal9(opts.medal), H = d / 2, ow = Math.max(1.5, Math.min(2.5, d * 0.035)), bev = d * 0.08, c = d * 0.15;
+    var hi = H - ow / 2 - bev, ci = c * 0.7, sc = k.s * (hi / H) * 1.04;
+    ctx.save(); ctx.translate(cx, cy); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    chamfer9(ctx, H - ow / 2, c); FS(ctx, m ? MEDAL9[m][1] : C.paper, null, 0);
+    if (m === 3) { chamfer9(ctx, H - ow - bev * 0.35, c * 0.9); ctx.strokeStyle = 'rgba(241,230,207,0.85)'; ctx.lineWidth = Math.max(0.6, d * 0.012); ctx.stroke(); }
+    ctx.save(); chamfer9(ctx, hi, ci); ctx.clip(); ctx.scale(sc, sc); B.g(ctx, k); ctx.restore();
+    chamfer9(ctx, hi, ci); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(1, d * 0.014); ctx.stroke();
+    ctx.save(); chamfer9(ctx, hi + bev * 0.4, ci); ctx.clip(); chamfer9(ctx, hi, ci); ctx.clip(); ctx.scale(sc, sc); B.s(ctx, k); ctx.restore();
+    chamfer9(ctx, H - ow / 2, c); ctx.strokeStyle = C.ink; ctx.lineWidth = ow; ctx.stroke();
+    ctx.restore();
+    if (m) medalTab(ctx, cx, cy + H, Math.max(11, d * 0.26), m);
+  }
+
+  // ---------- Quick Play mode marks: frameless emblems, ink and one accent ----------
+  var MODE9 = {
+    // QUICK BATTLE: a side drum with crossed sticks (the beat to arms): blue shell, red hoops, paper cord
+    'quick-battle': function (ctx, k) {
+      var o = ol9(k, 1.2), i;
+      [[-17, -22, 7, -6], [17, -22, -7, -6]].forEach(function (s) { L(ctx, s[0], s[1], s[2], s[3], C.ink, 3.4); L(ctx, s[0], s[1], s[2], s[3], '#C7A26E', 1.6); O(ctx, s[0], s[1], 2.4); FS(ctx, '#C7A26E', C.ink, o * 0.8); });
+      ctx.beginPath(); ctx.moveTo(-17, -6); ctx.lineTo(17, -6); ctx.lineTo(17, 14); ctx.ellipse(0, 14, 17, 5, 0, 0, Math.PI); ctx.closePath(); FS(ctx, C.blue, C.ink, o);
+      ctx.beginPath(); for (i = 0; i <= 8; i++) { var x = -15 + i * 30 / 8, y = i % 2 ? 13 + Math.sin(i / 8 * Math.PI) * 3.5 : -1.5; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      ctx.strokeStyle = C.paper; ctx.lineWidth = Math.max(1.4, 1.2 * k.u); ctx.stroke();
+      ctx.save(); ctx.beginPath(); ctx.moveTo(5, -6); ctx.lineTo(17, -6); ctx.lineTo(17, 20); ctx.lineTo(5, 20); ctx.closePath(); hatch9(ctx, k, 4, -8, 18, 20, 2, 0.35); ctx.restore();
+      ctx.beginPath(); ctx.ellipse(0, 14, 17, 5, 0, 0, Math.PI); ctx.strokeStyle = C.red; ctx.lineWidth = 3.2; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 14.2, 18.2, 6.4, 0, 0, Math.PI); ctx.strokeStyle = C.ink; ctx.lineWidth = o; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, -6, 18, 6, 0, 0, TAU); FS(ctx, C.red, C.ink, o);
+      ctx.beginPath(); ctx.ellipse(0, -6, 15.4, 4.4, 0, 0, TAU); FS(ctx, C.paper, C.ink, o * 0.8);
+      if (k.lod < 2) { ctx.beginPath(); ctx.ellipse(-3, -6.6, 7, 1.8, 0, 0, TAU); ctx.strokeStyle = 'rgba(43,33,24,0.22)'; ctx.lineWidth = 0.6 * k.u; ctx.stroke(); }
+    },
+    // SKIRMISH: a fingerpost: one ink post, one ochre board pointing right, a tuft at the foot
+    skirmish: function (ctx, k) {
+      var o = ol9(k, 1.2);
+      P(ctx, [-2.6, 22, -2.6, -20, 2.6, -21, 2.6, 22]); FS(ctx, C.charcoal, C.ink, o);
+      P(ctx, [-2.6, -20, 0, -23.5, 2.6, -21]); FS(ctx, C.charcoal, C.ink, o);
+      P(ctx, [-18, -14, 14, -14, 21, -7.5, 14, -1, -18, -1]); FS(ctx, C.ochre, C.ink, o);
+      if (k.lod < 2) { ctx.save(); P(ctx, [-18, -5, 18, -5, 14, -1, -18, -1]); hatch9(ctx, k, -18, -6, 21, -1, 2, 0.35); ctx.restore(); L(ctx, -15, -9.5, 10, -9.5, C.ochreDk, 1.2 * k.u); }
+      O(ctx, 0, -11.4, 0.9); ctx.fillStyle = C.ink; ctx.fill(); O(ctx, 0, -3.6, 0.9); ctx.fill();
+      P(ctx, [-14, 22, 14, 22, 11, 19, -11, 19]); FS(ctx, '#B9A777', C.ink, o * 0.8);
+      ctx.beginPath(); for (var g = -10; g <= 10; g += 4) { ctx.moveTo(g, 20); ctx.lineTo(g + 1.2, 15.5); } ctx.strokeStyle = C.ink; ctx.lineWidth = 0.9 * k.u; ctx.stroke();
+    },
+    // HISTORIC BATTLES: a laurel wreath round a small blank chamfered plate (the battle frame), red ribbon at the foot;
+    // the plate takes the best medal's tint when opts.medal is given (ochre otherwise)
+    historic: function (ctx, k, opts) {
+      var o = ol9(k, 1.1), m = medal9(opts.medal), i, s;
+      for (s = -1; s <= 1; s += 2) {
+        ctx.beginPath(); ctx.arc(0, 1, 18, Math.PI / 2 + s * 0.3, Math.PI / 2 + s * 2.75, s < 0); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(1.4, 1.2 * k.u); ctx.stroke();
+        for (i = 0; i < 7; i++) {
+          var a = Math.PI / 2 + s * (0.5 + i * 0.33), px = Math.cos(a) * 18, py = 1 + Math.sin(a) * 18;
+          for (var j = -1; j <= 1; j += 2) { ctx.save(); ctx.translate(px, py); ctx.rotate(a + (s > 0 ? Math.PI : 0) + j * 0.62); E(ctx, 0, -3.8, 1.9, 4); FS(ctx, i % 2 ? C.green : '#4A6E46', C.ink, o * 0.7); ctx.restore(); }
+        }
+      }
+      P(ctx, [-2, 18, -7, 24, -4, 24.5, 0, 20]); FS(ctx, C.red, C.ink, o * 0.7); P(ctx, [2, 18, 7, 24, 4, 24.5, 0, 20]); FS(ctx, C.red, C.ink, o * 0.7);
+      O(ctx, 0, 19, 2); FS(ctx, C.red, C.ink, o * 0.7);
+      var ph = 9, pc = 3;
+      chamfer9(ctx, ph, pc); FS(ctx, m ? MEDAL9[m][1] : I9.gold, C.ink, o * 1.2);
+      chamfer9(ctx, ph - 2.4, pc * 0.7); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(0.8, 0.7 * k.u); ctx.stroke();
+      if (m !== 1 && m !== 2) { ctx.beginPath(); ctx.moveTo(-ph + 1.4, -ph + pc + 0.6); ctx.lineTo(-ph + pc + 0.6, -ph + 1.4); ctx.strokeStyle = 'rgba(241,230,207,0.85)'; ctx.lineWidth = 0.8 * k.u; ctx.stroke(); }
+    }
+  };
+  // modeIcon(ctx, id, x, y, size, opts): a Quick Play mode mark centred on x, y, size px across (no frame).
+  //   ids: 'quick-battle' | 'skirmish' | 'historic'. opts.medal (historic only): the plate takes that medal's tint.
+  function modeIcon(ctx, id, x, y, size, opts) {
+    opts = opts || {};
+    var fn = MODE9[id]; if (!fn || !(size >= 8)) return;
+    var k = k9(size); if (opts.lod === 0 || opts.lod === 1 || opts.lod === 2) k.lod = opts.lod;
+    ctx.save(); ctx.translate(x, y); ctx.scale(k.s, k.s); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; fn(ctx, k, opts); ctx.restore();
+  }
+  //ICONS9-END
+
   var FP_ART = {
     COLORS: C, FONT: FONT, FONT_SC: FONT_SC, TYPE_COLOR: TYPE_COLOR,
     dpr: (typeof window !== 'undefined' && window.devicePixelRatio) || 1,
@@ -8053,7 +8351,8 @@ if (typeof module !== 'undefined') module.exports = FP_LOGIC;
     streetCam: streetCam, street: street, field: field, paper: paper, fog: fog,
     THEMES: THEMES, town: town, lantern: lanternPost,
     gateTypeIcon: gateTypeIcon, upgradeIcon: upgradeIcon, militiaMark: militiaMark, GATE_TYPES: ['trade', 'risk', 'multiplier', 'rally', 'muster', 'militia', 'french'], UPGRADES: ['powder', 'cartridges', 'bayonet', 'grapeshot', 'sabres', 'surgeon', 'scouts', 'sergeant'],
-    mapBase: mapBase, MAP_PLACES: MAP_PLACES, MAP_GEO: MAP_GEO, mapUV: mapUV, vignette: vignette, PLACES: ['williamsburg', 'boston', 'trenton', 'saratoga', 'stonypoint', 'marion', 'cowpens', 'yorktown'],
+    mapBase: mapBase, MAP_PLACES: MAP_PLACES, MAP_GEO: MAP_GEO, mapUV: mapUV, vignette: vignette, battleIcon: battleIcon, modeIcon: modeIcon, wonSeal: wonSeal, lockMark: lockMark, medalTab: medalTab, stateMarkAt: stateMarkAt,
+    BATTLES: ['breeds-hill', 'trenton', 'bemis-heights', 'stony-point', 'cowpens', 'redoubt-10'], MODES: ['quick-battle', 'skirmish', 'historic'], PLACES: ['williamsburg', 'boston', 'trenton', 'saratoga', 'stonypoint', 'marion', 'cowpens', 'yorktown'],
     smoke: smoke, smokeBank: smokeBank, ball: ball, tracer: tracer, strike: strike, cannonBlast: cannonBlast, ballShadow: ballShadow, blast: blast, hit: hit, dust: dust
   };
   root.FP_ART = FP_ART;
@@ -14262,7 +14561,12 @@ var FP_MUSIC = (function () {
 
   // the map: the art kit's engraved chart with small seal markers at FP_ART.MAP_PLACES (nearest-marker tapping, labels
   // placed beside them), or (no art kit map) a plain four-row layout. The full vignette is on the place card.
-  var MARK = 22, mapMarks = [];
+  // v9 art (one ring, won/lock badges on the ring line): a 28 px roundel (about 25 px of picture inside its ring);
+  // the older kit keeps the 22 px seal inside the game's own ring.
+  var V9 = !!(ART && typeof ART.vignette === 'function' && typeof ART.stateMarkAt === 'function');
+  var MARK = V9 ? 28 : 22, mapMarks = [];
+  // the suggested next march (the only marker that pulses): the first open, unwon campaign in map order
+  function suggestedNext() { var C = campaigns(); for (var i = 0; i < C.length; i++) if (canMarch(C[i]) && !isWon(C[i].id)) return C[i].id; return null; }
   function mapLayout() {
     var hdr = 46, upH = 58, top = hdr, avail = H - hdr - upH, lf = floorText(13);
     var content = Math.max(avail, Math.round(W / 0.6 * 0.88));   // the chart stretches at most ~12%, else the map scrolls
@@ -14274,13 +14578,19 @@ var FP_MUSIC = (function () {
     });
     // push apart markers that crowd (they stay within a few px of their place)
     for (var it = 0; it < 30; it++) for (var a = 0; a < P.length; a++) for (var b = a + 1; b < P.length; b++) {
-      var dx = P[b].x - P[a].x, dy = P[b].y - P[a].y, d = Math.sqrt(dx * dx + dy * dy) || 1, need = MARK + 8;
+      var dx = P[b].x - P[a].x, dy = P[b].y - P[a].y, d = Math.sqrt(dx * dx + dy * dy) || 1, need = MARK + (V9 ? 14 : 8);
       if (d >= need) continue;
       var k = (need - d) / 2 / d; P[a].x -= dx * k; P[a].y -= dy * k; P[b].x += dx * k; P[b].y += dy * k;
     }
     // labels: the side with room (right, left, below, above), not over another marker or label
     ctx.font = font(lf, false);
     var boxes = P.map(function (p) { return { x: p.x - MARK / 2, y: p.y - MARK / 2, w: MARK, h: MARK }; });
+    // the state badges (won at 1:30, lock at 4:30) reach past the roundel: labels keep clear of them too
+    if (V9) P.forEach(function (p) {
+      var st = isWon(p.c.id) ? 'won' : !canMarch(p.c) ? 'lock' : null; if (!st) return;
+      var bm = ART.stateMarkAt(p.x - MARK / 2, p.y - MARK / 2, MARK, MARK, st);
+      boxes.push({ x: bm.x - bm.size / 2 - 1, y: bm.y - bm.size / 2 - 1, w: bm.size + 2, h: bm.size + 2 });
+    });
     function hits(r) { for (var q = 0; q < boxes.length; q++) { var o = boxes[q]; if (r.x < o.x + o.w && r.x + r.w > o.x && r.y < o.y + o.h && r.y + r.h > o.y) return true; } return r.x < 2 || r.x + r.w > W - 2 || r.y < top + 2 || r.y + r.h > top + content - 2; }
     // short names on the map ("Trenton", "Marion"); the full name is on the place card. Labels are placed with
     // collision avoidance: beside the marker first, then on the diagonals, then further out with a leader line.
@@ -14293,8 +14603,9 @@ var FP_MUSIC = (function () {
       var sub = lockShort(p.c), sw = 0;
       if (sub) { ctx.font = font(floorText(11), 'it'); sw = ctx.measureText(sub).width + 6; ctx.font = font(lf, false); }
       var bw = Math.max(tw, sw), bh = th + (sub ? floorText(11) * 1.15 : 0);
-      var opts = [{ x: p.x + MARK / 2 + 3, y: p.y - th / 2 }, { x: p.x - MARK / 2 - 3 - bw, y: p.y - th / 2 },
-                  { x: p.x - bw / 2, y: p.y + MARK / 2 + 2 }, { x: p.x - bw / 2, y: p.y - MARK / 2 - 2 - bh },
+      var gx = V9 ? 6 : 3, gy = V9 ? 5 : 2;   // v9: clear of the ochre pulse outside the ring
+      var opts = [{ x: p.x + MARK / 2 + gx, y: p.y - th / 2 }, { x: p.x - MARK / 2 - gx - bw, y: p.y - th / 2 },
+                  { x: p.x - bw / 2, y: p.y + MARK / 2 + gy }, { x: p.x - bw / 2, y: p.y - MARK / 2 - gy - bh },
                   { x: p.x + MARK / 2, y: p.y + MARK / 2 - 2 }, { x: p.x - MARK / 2 - bw, y: p.y + MARK / 2 - 2 },
                   { x: p.x + MARK / 2, y: p.y - MARK / 2 - bh + 2 }, { x: p.x - MARK / 2 - bw, y: p.y - MARK / 2 - bh + 2 }];
       // further out, with a leader line back to the marker
@@ -14334,8 +14645,15 @@ var FP_MUSIC = (function () {
     });
     ctx.restore();
     mapMarks = [];
+    var nextId = suggestedNext();
     for (i = 0; i < M.places.length; i++) {
       var p = M.places[i], c = p.c, open = isOpen(c), won = isWon(c.id), go = canMarch(c);
+      if (V9) {
+        // the marker is the roundel itself (one ring); the kit draws the won seal and the lock on the ring line.
+        // The ochre pulse sits outside the ring, on the suggested next march only.
+        ART.vignette(ctx, c.id, p.x - MARK / 2, p.y - MARK / 2, MARK, MARK, { ring: 'single', won: won, locked: !go });
+        if (c.id === nextId) { ctx.lineWidth = 2.2 + Math.sin(screenTime * 3); ctx.strokeStyle = COLORS.ochre; ctx.beginPath(); ctx.arc(p.x, p.y, MARK / 2 + 4, 0, Math.PI * 2); ctx.stroke(); }
+      } else {
       // the marker: a small seal (the art kit's roundel), dimmed and locked when shut
       ctx.globalAlpha = go ? 1 : 0.55;
       ctx.fillStyle = COLORS.paper; ctx.beginPath(); ctx.arc(p.x, p.y, MARK / 2 + 2, 0, Math.PI * 2); ctx.fill();
@@ -14346,13 +14664,14 @@ var FP_MUSIC = (function () {
       if (go && !won) { ctx.lineWidth = 2.2 + Math.sin(screenTime * 3); ctx.strokeStyle = COLORS.ochre; ctx.beginPath(); ctx.arc(p.x, p.y, MARK / 2 + 6, 0, Math.PI * 2); ctx.stroke(); }
       if (!go) lockIcon(p.x + MARK / 2, p.y + MARK / 2 - 2, 13);
       if (won) drawMatchup('good', p.x + MARK / 2, p.y - MARK / 2, 14, 1);
+      }
       var L = p.lab;
       if (L.lead) {
         // a leader line from the label to its marker
         var lx = Math.max(L.x, Math.min(L.x + L.w, p.x)), ly = Math.max(L.y, Math.min(L.y + L.h, p.y));
         var dxl = lx - p.x, dyl = ly - p.y, dl = Math.sqrt(dxl * dxl + dyl * dyl) || 1;
         ctx.strokeStyle = 'rgba(43,33,24,0.6)'; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(p.x + dxl / dl * (MARK / 2 + 3), p.y + dyl / dl * (MARK / 2 + 3)); ctx.lineTo(lx, ly); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(p.x + dxl / dl * (MARK / 2 + (V9 ? 6 : 3)), p.y + dyl / dl * (MARK / 2 + (V9 ? 6 : 3))); ctx.lineTo(lx, ly); ctx.stroke();
       }
       ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = font(M.lf, false);
       outlinedText(L.name, L.x + 3, L.y, open ? COLORS.ink : COLORS.muted);
@@ -14407,7 +14726,8 @@ var FP_MUSIC = (function () {
     var py = Math.max(6, H - h - 8);
     var view = scrollBegin('mapcard', 0, H, py + h + 8, COLORS.paper);
     sheet(px, py, pw, h);
-    if (vg) { ART.vignette(ctx, c.id, MID - 30, py + 14, 60, 60, { ring: true }); if (!canMarch(c)) lockIcon(MID + 26, py + 64, 18); if (isWon(c.id)) drawMatchup('good', MID + 28, py + 18, 20, 1); }
+    if (vg && V9) ART.vignette(ctx, c.id, MID - 30, py + 14, 60, 60, { ring: 'single', won: isWon(c.id), locked: !canMarch(c) });
+    else if (vg) { ART.vignette(ctx, c.id, MID - 30, py + 14, 60, 60, { ring: true }); if (!canMarch(c)) lockIcon(MID + 26, py + 64, 18); if (isWon(c.id)) drawMatchup('good', MID + 28, py + 18, 20, 1); }
     var y = py + vg + 22 + titleF / 2;
     ctx.fillStyle = COLORS.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     fitText(c.name, MID, y, tw, titleF, 'sc', cssToLogical(MIN_TITLE));
@@ -14428,7 +14748,7 @@ var FP_MUSIC = (function () {
     if (feat) {
       ctx.fillStyle = COLORS.ink;
       if (c.featured) { ctx.font = font(floorText(16)); var fw = ctx.measureText(feat).width; kindIcon(c.featured, MID - fw / 2 - 14, y + 12, 20, COLORS.ink, COLORS.paper); ctx.textAlign = 'center'; fitText(feat, MID + 12, y + 12, tw - 30, floorText(16), false, floorText(11)); }
-      else fitText(feat, MID, y + 12, tw, floorText(16), 'it', floorText(11));
+      else { ctx.textAlign = 'center'; fitText(feat, MID, y + 12, tw, floorText(16), 'it', floorText(11)); }
       y += 30;
     }
     if (eu.length) {
@@ -14633,12 +14953,13 @@ var FP_MUSIC = (function () {
   // the Quick Play sheet: three large choices (measured; scrolls when it cannot fit)
   function drawQuickSheet() {
     ART.paper(ctx, 0, 0, W, { h: H, dpr: devScale(), seed: 31 });
-    var Q = progress.quick, best = 0, k;
-    for (k in Q.best) best++;
+    var Q = progress.quick, best = 0, top = 0, k;
+    for (k in Q.best) { best++; top = Math.max(top, Q.best[k] || 0); }
+    var modeArt = !!(ART && typeof ART.modeIcon === 'function');
     var items = [
-      { k: 'qbattle', t: 'Quick Battle', l: 'A random battle. Form your line and fight. About a minute.', s: Q.qb[1] ? 'Won ' + Q.qb[0] + ' of ' + Q.qb[1] : '', v: 'battle' },
-      { k: 'qskirm', t: 'Skirmish', l: 'One place: march, form your line, fight. About two minutes.', s: Q.sk[1] ? 'Won ' + Q.sk[0] + ' of ' + Q.sk[1] : '', v: 'boston' },
-      { k: 'qhist', t: 'Historic Battles', l: 'Six famous fights with fixed armies. Can you match the record?', s: best ? 'Medals: ' + best + ' of 6' : '', v: 'yorktown' }];
+      { k: 'qbattle', t: 'Quick Battle', l: 'A random battle. Form your line and fight. About a minute.', s: Q.qb[1] ? 'Won ' + Q.qb[0] + ' of ' + Q.qb[1] : '', v: 'battle', mode: 'quick-battle' },
+      { k: 'qskirm', t: 'Skirmish', l: 'One place: march, form your line, fight. About two minutes.', s: Q.sk[1] ? 'Won ' + Q.sk[0] + ' of ' + Q.sk[1] : '', v: 'boston', mode: 'skirmish' },
+      { k: 'qhist', t: 'Historic Battles', l: 'Six famous fights with fixed armies. Can you match the record?', s: best ? 'Medals: ' + best + ' of 6' : '', v: 'yorktown', mode: 'historic' }];
     var bodyF = floorText(16), cw = W - 24, tw = cw - 96, i, hs = [];
     for (i = 0; i < 3; i++) { var ln = wrapText(items[i].l, tw, bodyF, 'it'); items[i].ln = ln; hs.push(Math.max(96, 20 + 26 + ln.length * Math.round(bodyF * 1.25) + (items[i].s ? 22 : 0) + 10)); }
     var gap = H < 600 ? 8 : 14, contentH = 56 + hs[0] + hs[1] + hs[2] + gap * 3 + 30;
@@ -14648,7 +14969,8 @@ var FP_MUSIC = (function () {
     for (i = 0; i < 3; i++) {
       var it = items[i], h = hs[i];
       paperBox(12, y, cw, h, { lw: 2, double: true });
-      if (it.v === 'battle') { drawBadge('inf', 40, y + h / 2 - 16, 24); drawBadge('cav', 28, y + h / 2 + 12, 24); drawBadge('art', 52, y + h / 2 + 12, 24); }
+      if (modeArt) ART.modeIcon(ctx, it.mode, 14 + 6 + 30, y + h / 2, 60, it.mode === 'historic' && top ? { medal: top } : {});
+      else if (it.v === 'battle') { drawBadge('inf', 40, y + h / 2 - 16, 24); drawBadge('cav', 28, y + h / 2 + 12, 24); drawBadge('art', 52, y + h / 2 + 12, 24); }
       else if (ART && ART.vignette) ART.vignette(ctx, it.v, 14 + 6, y + h / 2 - 30, 60, 60, { ring: true });
       ctx.fillStyle = COLORS.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       fitText(it.t, 88, y + 26, tw, 24, 'sc', 15);
@@ -14675,11 +14997,18 @@ var FP_MUSIC = (function () {
     for (var i = 0; i < L.length; i++) {
       var h = L[i], tx = histText(h.id), m = progress.quick.best[h.id] || 0;
       paperBox(12, y, W - 24, rowH, { lw: 1.5 });
-      if (ART && ART.vignette) ART.vignette(ctx, h.theme, 20, y + 9, 56, 56, { ring: true });
+      var plate = !!(ART && typeof ART.battleIcon === 'function');
+      if (plate) ART.battleIcon(ctx, h.id, 22, y + 6, 54, 54, { medal: m || null });   // the medal tab hangs ~7 px below
+      else if (ART && ART.vignette) ART.vignette(ctx, h.theme, 20, y + 9, 56, 56, { ring: true });
       ctx.fillStyle = COLORS.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       fitText(tx.title, 86, y + 26, W - 24 - 86 - 50, 20, 'sc', floorText(13));
-      ctx.fillStyle = COLORS.muted; fitText(tx.year + (tx.place ? ' · ' + tx.place : ''), 86, y + 50, W - 24 - 86 - 50, floorText(14), 'num', floorText(11));
-      if (m) drawMedal(m, W - 40, y + rowH / 2 + 8, 14);
+      var subW = W - 24 - 86 - (plate ? 60 : 50), sub = tx.year + (tx.place ? ' · ' + tx.place : '');
+      ctx.font = font(floorText(11), 'num'); if (plate && ctx.measureText(sub).width > subW) sub = tx.year + (tx.place ? ' · ' + tx.place.split(',')[0] : '');   // narrow screens: the town only
+      ctx.fillStyle = COLORS.muted; fitText(sub, 86, y + 50, subW, floorText(14), 'num', floorText(11));
+      if (m && plate) {
+        ctx.textAlign = 'center'; ctx.fillStyle = COLORS.muted; ctx.font = font(floorText(12), 'it'); ctx.fillText('Best', W - 42, y + rowH / 2 - 9);
+        ctx.fillStyle = COLORS.ink; fitText(MEDAL_W[m], W - 42, y + rowH / 2 + 9, 48, floorText(13), 'sc', 10);
+      } else if (m) drawMedal(m, W - 40, y + rowH / 2 + 8, 14);
       else { ctx.fillStyle = COLORS.muted; ctx.textAlign = 'center'; ctx.font = font(floorText(12), 'it'); ctx.fillText('no medal', W - 42, y + rowH / 2); }
       hitboxes.push({ x: 12, y: y, w: W - 24, h: rowH, action: { kind: 'qhsel', id: h.id } });
       y += rowH + 6;
@@ -14696,7 +15025,8 @@ var FP_MUSIC = (function () {
     var py = Math.max(6, H - ht - 8);
     var view = scrollBegin('qhcard', 0, H, py + ht + 8, COLORS.paper);
     sheet(px, py, pw, ht);
-    if (ART && ART.vignette) ART.vignette(ctx, h.theme, MID - 30, py + 14, 60, 60, { ring: true });
+    if (ART && typeof ART.battleIcon === 'function') ART.battleIcon(ctx, id, MID - 30, py + 12, 60, 60, { medal: best || null });
+    else if (ART && ART.vignette) ART.vignette(ctx, h.theme, MID - 30, py + 14, 60, 60, { ring: true });
     var y = py + 84 + titleF / 2;
     ctx.fillStyle = COLORS.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     fitText(tx.title, MID, y, tw, titleF, 'sc', cssToLogical(MIN_TITLE));
@@ -14742,7 +15072,7 @@ var FP_MUSIC = (function () {
     var step = (w) / C.length;
     for (i = 0; i < C.length; i++) {
       var cx = x + step * i + step / 2, on = C[i].id === sk.camp;
-      if (ART && ART.vignette) ART.vignette(ctx, C[i].id, cx - vs / 2, y, vs, vs, { ring: true });
+      if (ART && ART.vignette) ART.vignette(ctx, C[i].id, cx - vs / 2, y, vs, vs, { ring: 'single' });
       if (on) { ctx.lineWidth = 3; ctx.strokeStyle = COLORS.ochre; ctx.beginPath(); ctx.arc(cx, y + vs / 2, vs / 2 + 3, 0, Math.PI * 2); ctx.stroke(); }
       hitboxes.push({ x: cx - step / 2, y: y - 4, w: step, h: vs + 8, action: { kind: 'qscamp', index: i } });
     }
@@ -14818,7 +15148,8 @@ var FP_MUSIC = (function () {
     var Q = progress.quick;
     if (hist) {
       var m = q.medal || 0;
-      if (m) drawMedal(m, px + 40, y + 28, 15);
+      if (m && ART && typeof ART.battleIcon === 'function') ART.battleIcon(ctx, q.id, px + 16, y + 2, 42, 42, { medal: m });
+      else if (m) drawMedal(m, px + 40, y + 28, 15);
       ctx.textAlign = 'left'; ctx.fillStyle = m ? COLORS.ink : COLORS.bad;
       fitText(m ? MEDAL_W[m] + ' medal: ' + R.now + ' left standing' : 'No medal: the field was lost', px + (m ? 64 : 20), y + 16, pw - (m ? 84 : 40), 17, 'sc', 12);
       ctx.fillStyle = COLORS.muted;
