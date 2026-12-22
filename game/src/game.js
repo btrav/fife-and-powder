@@ -230,8 +230,13 @@
   // fields added 2026-12-09 (same key, old saves load as before): record { campId: { raised, fell } } from each campaign's
   // last winning run (the ending's whole-war record), warWon (Yorktown won once)
   // fields added 2026-12-10 (Quick Play): quick { qb: [won, played], sk: [won, played], best: { historicId: medal 1-3 }, taught }
+  // fields added 2026-12-22 (the ending): finale { inf, cav, art } (the army left standing at Yorktown, last win), warWonAt
+  // 'YYYY-MM-DD' (first win), enteredAt (the day the record was first opened, for wars won before the date was kept), regName,
+  // endingSeen, wonOrder [campId], after { campId: upgradeId }. Old saves: wonOrder and after are read off the order in which
+  // `won`, `picked` and `upgrades` were written (each win and each pick only ever appended).
   function blankQuick() { return { qb: [0, 0], sk: [0, 0], best: {}, taught: false }; }
-  function blankProgress() { return { won: {}, upgrades: [], kinds: [], picked: {}, seenKinds: {}, record: {}, warWon: false, quick: blankQuick() }; }
+  function blankProgress() { return { won: {}, upgrades: [], kinds: [], picked: {}, seenKinds: {}, record: {}, warWon: false, quick: blankQuick(),
+    finale: null, warWonAt: '', enteredAt: '', regName: '', endingSeen: false, wonOrder: [], after: {} }; }
   function cleanProgress(o) {
     var p = blankProgress();
     if (!o || typeof o !== 'object') return p;
@@ -246,6 +251,22 @@
       if (r && LOGIC.findCampaign(DATA, k)) p.record[k] = { raised: Math.max(0, r.raised | 0), fell: Math.max(0, r.fell | 0) };
     }
     p.warWon = !!o.warWon;
+    var fin = o.finale;
+    if (fin && typeof fin === 'object') {
+      var fa = { inf: Math.max(0, fin.inf | 0), cav: Math.max(0, fin.cav | 0), art: Math.max(0, fin.art | 0) };
+      if (fa.inf + fa.cav + fa.art > 0) p.finale = fa;
+    }
+    if (/^\d{4}-\d\d-\d\d$/.test(o.warWonAt)) p.warWonAt = o.warWonAt;
+    if (/^\d{4}-\d\d-\d\d$/.test(o.enteredAt)) p.enteredAt = o.enteredAt;
+    if (typeof o.regName === 'string') p.regName = o.regName.slice(0, 60);
+    p.endingSeen = !!o.endingSeen;
+    var wo = Array.isArray(o.wonOrder) ? o.wonOrder : [];
+    wo.concat(Object.keys(p.won)).forEach(function (x) { if (p.won[x] && p.wonOrder.indexOf(x) < 0) p.wonOrder.push(x); });
+    if (o.after && typeof o.after === 'object') { for (k in o.after) if (LOGIC.findCampaign(DATA, k) && p.upgrades.indexOf(o.after[k]) >= 0) p.after[k] = o.after[k]; }
+    else {
+      var pk = Object.keys(p.picked).filter(function (x) { var c = LOGIC.findCampaign(DATA, x); return c && !c.finale; });
+      for (var pi = 0; pi < pk.length && pi < p.upgrades.length; pi++) p.after[pk[pi]] = p.upgrades[pi];
+    }
     var q = o.quick;
     if (q && typeof q === 'object') {
       ['qb', 'sk'].forEach(function (k) { if (q[k] && q[k].length === 2) p.quick[k] = [Math.max(0, q[k][0] | 0), Math.max(0, q[k][1] | 0)]; });
@@ -660,11 +681,16 @@
     if (!run.dev) {
       run.firstWin = !progress.won[curCamp];
       progress.won[curCamp] = true;
+      if (progress.wonOrder.indexOf(curCamp) < 0) progress.wonOrder.push(curCamp);
       var fk = DATA.campaign && DATA.campaign.featured;
       if (fk && progress.kinds.indexOf(fk) < 0) progress.kinds.push(fk);
       var fellR = run.fell + (run.scouted || 0);
       progress.record[curCamp] = { raised: Math.max(run.gathered, LOGIC.armyTotal(run.army) + fellR), fell: fellR };
-      if (DATA.campaign && DATA.campaign.finale) { progress.picked[curCamp] = true; run.endingNow = !progress.warWon; progress.warWon = true; }
+      if (DATA.campaign && DATA.campaign.finale) { progress.picked[curCamp] = true; 
+        if (!progress.warWon) progress.warWonAt = todayStr();   // a war won before the date was kept keeps no date
+        progress.warWon = true;
+        progress.finale = { inf: run.army.inf || 0, cav: run.army.cav || 0, art: run.army.art || 0 };
+      }
       saveProgress();
     }
     resetView('victory');
@@ -1005,6 +1031,7 @@
     for (var hk in hudTick) { hudTick[hk].t += dt; if (hudTick[hk].t > 0.5) delete hudTick[hk]; }
     musicFrame();
     if (screen === 'upgrade' && upick && upick.picked >= 0) { upick.t += dt; if (upick.t > 1.6) { upick = null; openMap(); return; } }
+    if (screen === 'ending') { updateEnding(dt); return; }
     if (run && run.kindCap) { run.kindCap.t += dt; if (run.kindCap.t > 4) run.kindCap = null; }
     if (screen === 'run') {
       stageBannerT += dt;
@@ -1422,7 +1449,7 @@
     try { if (eng) eng.master.gain.setTargetAtTime(m ? 0 : 0.45, audio.currentTime, 0.02); } catch (err) { /* ignore */ }
     musicMuted(m);
   }
-  var SFX_GAP = { cannon: 0.12, gate: 0.08, tick: 0.05, drum: 0.2, stamp: 0.15, rustle: 0.3, thud: 0.5, hooves: 1.4, rout: 0.4 };
+  var SFX_GAP = { cannon: 0.12, gate: 0.08, tick: 0.05, drum: 0.2, stamp: 0.15, rustle: 0.3, thud: 0.5, hooves: 1.4, rout: 0.4, musket: 0.07 };
   function sfx(kind, opts, key) {
     if (muted || !audio || !eng) return;
     try {
@@ -1469,6 +1496,7 @@
       MUSIC.on('strain', function (e) { if (e.id !== MUS.distantTune) mlog('strain', e.id + ':' + e.strain); });
       MUSIC.on('bar', function (e) {   // the victory strain under the report: stop at the end of its last bar
         if (mus.state === 'won' && e.id === 'yankeeDoodle' && e.bar === (MUS.victoryStrainBars || 8) - 1) { MUSIC.stop({ atBarEnd: true, ending: 'cutoff' }); mlog('stop', 'strain end'); }
+        if (mus.state === 'endE' && end && end.E && end.E.solo && e.id === 'roadToBoston' && e.bar === 7) { MUSIC.stop({ atBarEnd: true, ending: 'none', fade: 0.12 }); mlog('stop', 'the fife ends its strain: silence'); }
       });
       mus.on = true;
       mlog('init', audio.sampleRate);
@@ -1498,7 +1526,8 @@
     if (screen === 'run') return 'street';
     if (screen === 'line') return 'line';
     if (screen === 'battle') return bt && bt.over ? 'quiet' : 'battleResume';
-    if (screen === 'victory' || screen === 'ending') return 'victory';
+    if (screen === 'ending') return end ? 'end' + end.scene : 'quiet';
+    if (screen === 'victory') return 'victory';
     return 'quiet';
   }
   // enter a music state. `resume`: after unmute / init, the state is picked up where the game is (no fanfares)
@@ -1510,7 +1539,8 @@
     mlog('state', st);
     mus.armsAt = -1;
     if (st !== 'line' && st !== 'battle') stopDistant();
-    if (st === 'title') {
+    if (/^end[CDEB]$/.test(st)) endMusic(st, resume);
+    else if (st === 'title') {
       musicChange(function () { mvol('title'); MUSIC.duck(0); MUSIC.play(MUS.title || 'chester', corpsOpts({ fifes: 2, snares: 1, bass: false, loop: true })); mlog('play', 'chester x2'); }, 'fade');
     } else if (st === 'street') {
       var id = (MUS.streets || [])[run.stageIndex] || 'roadToBoston', I = armyIntensity();
@@ -1709,6 +1739,7 @@
       drag = null;
       return;
     }
+    if (screen === 'ending' && endDown(pt, e.pointerId, hb)) { drag = null; return; }
     // early: the finger went down inside the tap guard of this screen/phase; such a touch never acts
     var sv = screen !== 'run' ? viewAt(pt) : null;
     drag = { id: e.pointerId, startX: pt.x, startY: pt.y, startTarget: targetX, seq: phaseSeq, early: screenTime < TAP_DELAY,
@@ -1727,16 +1758,18 @@
       line.idle = 0;
       return;
     }
+    if (screen === 'ending' && endMove(toLogical(e.clientX, e.clientY), e.pointerId)) { e.preventDefault(); return; }
     if (!drag || drag.id !== e.pointerId) return;
     e.preventDefault();
-    if (screen !== 'run') {
+    var home = screen === 'ending' && end && end.scene === 'E';   // the road home steers like any march
+    if (screen !== 'run' && !home) {
       // a sheet: past DRAG_SLOP CSS px the touch is a drag (it scrolls the view under it, and never taps)
       var mp = toLogical(e.clientX, e.clientY), mdy = mp.y - drag.startY;
       if (Math.abs(mp.x - drag.startX) > cssToLogical(DRAG_SLOP) || Math.abs(mdy) > cssToLogical(DRAG_SLOP)) drag.moved = true;
       if (drag.moved && drag.view) drag.view.y = Math.max(0, Math.min(drag.view.max, drag.viewY0 - mdy));
       return;
     }
-    if (screen === 'run') {
+    if (screen === 'run' || home) {
       var dx = toLogical(e.clientX, e.clientY).x - drag.startX;
       steerTo(clampArmyX(drag.startTarget + dx * 1.15));
     }
@@ -1767,6 +1800,8 @@
       if (dxb * dxb + dyb * dyb >= 28 * 28) sendReserve(laneAt(ep.x));
       return;
     }
+    if (end) end.skipDown = 0;
+    if (screen === 'ending' && endUp(toLogical(e.clientX, e.clientY), e.pointerId, e.type === 'pointercancel')) return;
     if (!drag || drag.id !== e.pointerId) return;
     var d = drag;
     drag = null;
@@ -1776,6 +1811,11 @@
     if (d.startHit === 'mute:') {
       var hm = hitAt(toLogical(e.clientX, e.clientY));
       if (hm && hm.action.kind === 'mute') setMuted(!muted);
+      return;
+    }
+    if (d.startHit === 'endSkip:' && screen === 'ending') {   // Skip never waits for the tap guard
+      var hs = hitAt(toLogical(e.clientX, e.clientY));
+      if (hs && hs.action.kind === 'endSkip') skipTap();
       return;
     }
     if (d.moved) return;   // a drag (a scroll) never taps
@@ -1817,7 +1857,7 @@
       else if (same && hb.action.kind === 'ending') openEnding();
       else if (same && hb.action.kind === 'map') openMap();
     } else if (screen === 'ending') {
-      if (same && hb.action.kind === 'map') openMap();
+      if (hb ? same : !d.startHit) endTap(hb ? hb.action : null);
     } else if (screen === 'draft') {
       if (same) doAction(hb.action);
     } else if (screen === 'crier') {
@@ -1880,6 +1920,13 @@
       else if ((e.key === 'Enter' || e.key === ' ') && bt.over && battle && battle.endT >= RESULT_END) { if (run.quick) quickAction({ kind: 'qagain' }); else finishBattle(); }
       return;
     }
+    if (screen === 'ending' && end) {
+      if (e.key === 'Escape' && end.scene !== 'B') skipTap();
+      else if (e.key === ' ' || e.key === 'Enter') { if (end.scene === 'C' && end.C.phase === 'salute') { end.hold = true; end.holdId = 'key'; } else if (end.scene === 'C' && end.C.phase === 'form') fallIn(); else if (!e.repeat) endTap(null); }
+      else if (end.scene === 'E' && e.key === 'ArrowLeft') targetX = clampArmyX(MID - 80);
+      else if (end.scene === 'E' && e.key === 'ArrowRight') targetX = clampArmyX(MID + 80);
+      return;
+    }
     if (screenTime < TAP_DELAY) return;
     var n = e.key >= '1' && e.key <= '9' ? +e.key - 1 : -1;
     if (screen === 'draft') {
@@ -1896,6 +1943,8 @@
       if (screen === 'title' || ((screen === 'defeat' || screen === 'victory') && tutorial() && !run.dev)) newRun();
     }
   });
+
+  window.addEventListener('keyup', function (e) { if (end && end.holdId === 'key') end.hold = false; });
 
   // ---------- drawing helpers ----------
   // Type: IM Fell English (and its SC face) with Georgia as the fallback. The old `bold` flag is kept in every
@@ -4645,6 +4694,7 @@
     var id = upick.offer[i];
     if (progress.upgrades.indexOf(id) < 0) progress.upgrades.push(id);
     progress.picked[upick.from] = true;
+    progress.after[upick.from] = id;
     saveProgress();
     sfx('stamp');
   }
@@ -4665,6 +4715,7 @@
       saveProgress(); dev.note = 'Everything unlocked';
     } else if (a.kind === 'devReset') { progress = blankProgress(); dev.upgrades = []; dev.touched = true; saveProgress(); dev.note = 'Progress reset'; }
     else if (a.kind === 'devStart') { newRun(dev.camp, dev.at, true); return; }
+    else if (a.kind === 'devEnd') { openEnding(null, a.index ? 'CDEB'.charAt(a.index - 1) : 'C'); return; }
     else if (a.kind === 'devClose') { if (dev.back === 'map' && mapOpen()) openMap(); else setScreen('title'); return; }
     sfx('tick');
   }
@@ -4676,6 +4727,7 @@
     else if (a.kind === 'dev') openDev();
     else if (a.kind === 'title') setScreen('title');
     else if (a.kind === 'qopen') openQuick('map');
+    else if (a.kind === 'ending') openEnding();
   }
 
   // the small "Dev" corner control (title and map): ink outline, 44 px target
@@ -4904,6 +4956,12 @@
       mapMarks.push({ id: c.id, x: p.x, y: p.y - (view.on ? view.y : 0), lab: { x: L.x, y: L.y - (view.on ? view.y : 0), w: L.w, h: L.h } });
     }
     scrollEnd(view);
+    if (progress.warWon) {
+      // the war is won: the ending again, from the saved numbers (it pulses until it has been seen once)
+      var ex = 8, ey = H - M.upH - 46, ew = 104;
+      button(ex, ey, ew, 40, 'The ending', 14, { kind: 'ending' }, { fill: COLORS.good });
+      if (!progress.endingSeen) { ctx.lineWidth = 2.2 + Math.sin(screenTime * 3); ctx.strokeStyle = COLORS.ochre; ctx.strokeRect(ex - 3, ey - 3, ew + 6, 46); }
+    }
     var uy = H - M.upH;
     ART.paper(ctx, 0, uy, W, { h: M.upH, dpr: devScale(), seed: 14, vignette: false });
     doubleRule(8, W - 8, uy + 2);
@@ -5424,54 +5482,937 @@
     scrollEnd(view);
   }
 
-  // ---------- the end of the game: Yorktown won. The whole war on one sheet (the Victory music plays on) ----------
-  function openEnding() { resetView('ending'); setScreen('ending'); sfx('stamp'); }
-  function drawEnding() {
+  // ---------- THE ENDING (2026-12-22, BRIEF-ending.md): Yorktown won -> the surrender field (C) -> two years more (D)
+  // -> the road home (E) -> the regimental record (B) -> the map ----------
+  // One screen ('ending') with a scene letter. Every number is the player's own (endData); every line of history is
+  // FP_ENDING (game/src/ending-text.js, the history agent's file). Nothing here touches the battle rules: the scenes are
+  // drawn from their own small lists. Skip: next scene; twice within a second, or held, straight to the record.
+  var ENDT = (typeof FP_ENDING !== 'undefined' && FP_ENDING) ? FP_ENDING : null;
+  var end = null;      // { scene, t, data, C, D, E, B, skipAt, skipDown }
+  function etext(path, dflt) {
+    var o = ENDT, p = path.split('.');
+    for (var i = 0; i < p.length && o != null; i++) o = o[p[i]];
+    return o === undefined || o === null || o === '' ? dflt : o;
+  }
+  // sample figures for the Dev sheet when the war is not won in this save
+  var SAMPLE_REC = [[86, 41], [104, 58], [97, 49], [131, 77], [118, 52], [109, 47], [126, 71], [148, 66]];
+  var SAMPLE_ARMY = { inf: 46, cav: 19, art: 14 };
+  function todayStr() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function dateWords(s) {
+    var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || '');
+    return m ? (+m[3]) + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m[2] - 1] + ' ' + m[1] : '';
+  }
+  // n soldiers split by the usual mix of an army at Yorktown's last place (for saves from before the army was kept)
+  function typicalSplit(n) {
+    var S = DATA.skirmish && DATA.skirmish.yorktown, m = S && S.length ? S[S.length - 1].army : { inf: 34, cav: 31, art: 24 };
+    var t = m.inf + m.cav + m.art || 1, c = Math.round(n * m.cav / t), a = Math.round(n * m.art / t);
+    return { inf: Math.max(0, n - c - a), cav: c, art: a };
+  }
+  // the numbers of this war. over (a dev win, the test hook): { army, rec: { yorktown: { raised, fell } }, sample, name, medals }
+  function endData(over) {
+    over = over || {};
+    var sample = !!over.sample || (!progress.warWon && !over.rec), D = { sample: sample, rows: [], raised: 0, fell: 0, won: 0, approx: false };
+    var C = campaigns(), order = [], i, id;
+    (progress.wonOrder || []).forEach(function (x) { if (campOf(x) && order.indexOf(x) < 0) order.push(x); });
+    C.forEach(function (c) { if (order.indexOf(c.id) < 0) order.push(c.id); });
+    // Williamsburg is always the first and the finale always the last
+    var first = order.filter(function (x) { return campOf(x).tutorial; }), lastC = order.filter(function (x) { return campOf(x).finale; });
+    order = first.concat(order.filter(function (x) { return !campOf(x).tutorial && !campOf(x).finale; }), lastC);
+    for (i = 0; i < order.length; i++) {
+      id = order[i];
+      var c = campOf(id), r = (over.rec && over.rec[id]) || (over.sample ? null : progress.record[id]);
+      if (!r && (sample || over.rec)) { var s = SAMPLE_REC[C.indexOf(c)] || [90, 40]; r = { raised: s[0], fell: s[1] }; }
+      var up = progress.after[id] || (sample && !c.finale ? (DATA.upgrades[i] || {}).id : null);
+      D.rows.push({ c: c, id: id, raised: r ? r.raised : 0, fell: r ? r.fell : 0, known: !!r, up: up && LOGIC.upgradeById(DATA, up) ? up : null });
+      if (r) { D.raised += r.raised; D.fell += r.fell; }
+      if (isWon(id) || sample || over.rec) D.won++;
+    }
+    var last = D.rows[D.rows.length - 1], army = over.army || (sample ? SAMPLE_ARMY : progress.finale);
+    if (!army) { D.approx = true; army = typicalSplit(Math.max(3, last && last.known ? last.raised - last.fell : 80)); }
+    D.army = { inf: army.inf | 0, cav: army.cav | 0, art: army.art | 0 };
+    D.stand = D.army.inf + D.army.cav + D.army.art;
+    if (!D.stand) { D.army.inf = D.stand = 1; }
+    D.raised = Math.max(D.raised, D.stand + (last ? last.fell : 0));
+    var worst = null;
+    D.rows.forEach(function (R) { if (R.known && R.raised > 0 && (!worst || R.fell / R.raised > worst.fell / worst.raised)) worst = R; });
+    D.worst = worst;
+    var best = over.medals || progress.quick.best; D.medals = [];
+    (ART && ART.BATTLES || []).forEach(function (b) { if (best[b]) D.medals.push({ id: b, m: best[b] }); });
+    D.name = over.name || progress.regName || '';
+    D.keep = !sample && !over.rec;      // only a real, saved win writes the name and the date
+    return D;
+  }
+
+  function openEnding(over, scene) {
+    if (!over && run && run.dev && run.camp && campOf(run.camp).finale) {   // a dev start's win: its own army, not saved
+      var f = run.fell + (run.scouted || 0);
+      over = { army: run.army, rec: { yorktown: { raised: Math.max(run.gathered, LOGIC.armyTotal(run.army) + f), fell: f } } };
+    }
+    LOGIC.applyCampaign(DATA, 'williamsburg', {});
+    run = null; battle = null; line = null; draft = null; crier = null; floats = []; joiners = [];
+    end = { scene: '', t: 0, data: endData(over), skipAt: -1e9, skipDown: 0 };
+    startScene(scene || 'C');
+  }
+  var END_NEXT = { C: 'D', D: 'E', E: 'B' };
+  function startScene(s) {
+    end.scene = s; end.t = 0; end.hold = false;
+    if (s === 'C') initC(); else if (s === 'D') initD(); else if (s === 'E') initE(); else initB();
+    setScreen('ending');
+    musicTo('end' + s);
+  }
+  function nextScene() { if (end && END_NEXT[end.scene]) startScene(END_NEXT[end.scene]); }
+  function skipTap() {
+    var now = performance.now(), twice = now - end.skipAt < 1000;
+    end.skipAt = now; end.skipDown = 0;
+    if (twice) startScene('B'); else nextScene();
+  }
+  function updateEnding(dt) {
+    if (!end) return;
+    // the small tab held down: straight to the record
+    if (end.skipDown && performance.now() - end.skipDown > 600) { end.skipDown = 0; drag = null; if (end.scene !== 'B') { startScene('B'); return; } }
+    end.t += dt;
+    if (end.scene === 'C') updateC(dt); else if (end.scene === 'D') updateD(dt); else if (end.scene === 'E') updateE(dt);
+  }
+  // the Skip tab (and the mute speaker) of a scene: always there, always takes the tap
+  function endTabs(row) {
+    var x = W - 62, y = 6, w = 56, h = 34;
+    paperBox(x, y, w, h, { lw: 1.5 });
+    ctx.fillStyle = COLORS.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    fitText('Skip', x + w / 2, y + h / 2 + 1, w - 10, floorText(17), 'sc', floorText(11));
+    if (row) drawMute(W - 98, 9); else { ctx.fillStyle = 'rgba(247,239,220,0.8)'; ctx.fillRect(W - 48, 47, 28, 28); drawMute(W - 48, 47); }
+    hitboxes.push({ x: x - 6, y: 0, w: w + 12, h: 43, action: { kind: 'endSkip' } });
+  }
+  // wrapped with even lines (no single word left over on the last one)
+  function evenWrap(text, w, f, style) {
+    var ls = wrapText(text, w, f, style), n = ls.length;
+    for (var k = 0.95; n > 1 && k > 0.5; k -= 0.05) { var t = wrapText(text, w * k, f, style); if (t.length > n) break; ls = t; }
+    return ls;
+  }
+  // a caption slip: wrapped, on paper; fades in from t = 0
+  function endCaption(text, x, y, w, t, alpha) {
+    var f = floorText(17), lh = Math.round(f * 1.22), ls = evenWrap(text, w - 22, f, 'it'), h = ls.length * lh + 14;
+    ctx.globalAlpha = Math.max(0, Math.min(1, t / 0.45)) * (alpha === undefined ? 1 : Math.max(0, alpha));
+    paperBox(x, y, w, h, { lw: 1.5 });
+    ctx.fillStyle = COLORS.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    drawLines(ls, x + w / 2, y + 8 + lh / 2, f, 'it', lh);
+    ctx.globalAlpha = 1;
+  }
+  function endVeil(a) { if (a <= 0) return; ctx.globalAlpha = Math.min(1, a); ctx.fillStyle = COLORS.bg; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+
+  // ----- stand-in figures (until the art kit has them): recoloured infantry sprites and two small props -----
+  // 'french': our infantry in a white coat with blue cuffs and collar; 'british': our infantry seen from behind in red
+  // (the pose 'crew' is the kit's infantryman without a musket).
+  var tintCache = {};
+  function tintSprite(mode, size, side, pose, frame) {
+    var dp = devScale(), q = Math.round(size * 2) / 2, key = mode + side + pose + frame + '@' + q + 'x' + dp;
+    if (tintCache[key]) return tintCache[key];
+    var lod = Math.min(1, ART.lodForSize(q)), sp = ART.sprites.get('inf', q, { side: side, pose: pose, frame: frame, lod: lod }, dp), c = sp.c;
+    try {
+      c = document.createElement('canvas'); c.width = sp.c.width; c.height = sp.c.height;
+      var g = c.getContext('2d'); g.drawImage(sp.c, 0, 0);
+      var im = g.getImageData(0, 0, c.width, c.height), d = im.data, to = mode === 'french' ? [250, 246, 236] : [156, 59, 42];
+      for (var i = 0; i < d.length; i += 4) {
+        if (!d[i + 3]) continue;
+        var bl = Math.min(1, (d[i + 2] - d[i]) / 60);   // how blue: 1 = the coat, 0 = ink, paper, hair
+        if (bl <= 0.05) continue;
+        for (var k = 0; k < 3; k++) d[i + k] = Math.round(d[i + k] * (1 - bl) + to[k] * bl);
+      }
+      g.putImageData(im, 0, 0);
+      if (mode === 'french') {   // the facings: cuffs and collar
+        var s = q / 32 * dp, ox = sp.ox * dp, oy = sp.oy * dp; g.fillStyle = '#2F4A6B';
+        g.fillRect(ox + 5.6 * s, oy + 0.2 * s, 2.6 * s, 2 * s);
+        g.fillRect(ox - 8.2 * s, oy + 1.8 * s, 2.6 * s, 2 * s);
+        g.fillRect(ox - 2.2 * s, oy - 7 * s, 4.4 * s, 1.5 * s);
+      }
+    } catch (err) { c = sp.c; }
+    return (tintCache[key] = { c: c, ox: sp.ox, oy: sp.oy, w: sp.w, h: sp.h });
+  }
+  function drawTint(mode, x, y, size, side, pose, frame) {
+    var sp = tintSprite(mode, size, side, pose, frame), dp = devScale();
+    ctx.drawImage(sp.c, Math.round((x - sp.ox) * dp) / dp, Math.round((y - sp.oy) * dp) / dp, sp.w, sp.h);
+  }
+  // colours in their case: a pole and a long tied bundle, no design showing. (x, y) = the hands; s = the bearer's size
+  function casedColour(g, x, y, s, lean) {
+    g.save(); g.translate(x, y); g.rotate(lean || 0); g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = COLORS.ink; g.lineWidth = Math.max(1.2, s * 0.07);
+    g.beginPath(); g.moveTo(0, s * 0.42); g.lineTo(0, -s * 1.5); g.stroke();
+    g.beginPath(); g.moveTo(0, -s * 1.42); g.quadraticCurveTo(s * 0.24, -s * 1.05, s * 0.17, -s * 0.42); g.lineTo(0, -s * 0.26); g.lineTo(-s * 0.13, -s * 0.42); g.quadraticCurveTo(-s * 0.17, -s * 1.05, 0, -s * 1.42); g.closePath();
+    g.fillStyle = '#8C7D69'; g.fill(); g.lineWidth = Math.max(0.8, s * 0.04); g.stroke();
+    g.beginPath(); for (var i = 0; i < 3; i++) { var yy = -s * (0.6 + i * 0.26); g.moveTo(-s * 0.15, yy); g.lineTo(s * 0.17, yy - s * 0.05); }
+    g.strokeStyle = COLORS.ink; g.lineWidth = Math.max(0.7, s * 0.035); g.stroke();
+    g.fillStyle = COLORS.ink; g.beginPath(); g.moveTo(-s * 0.06, -s * 1.48); g.lineTo(0, -s * 1.68); g.lineTo(s * 0.06, -s * 1.48); g.closePath(); g.fill();
+    g.restore();
+  }
+  function sideDrum(x, y, s, red) {
+    var w = s * 0.4, h = s * 0.3;
+    ctx.fillStyle = red ? COLORS.bg : '#2F4A6B'; ctx.strokeStyle = COLORS.ink; ctx.lineWidth = Math.max(0.8, s * 0.04);
+    ctx.fillRect(x - w / 2, y, w, h); ctx.strokeRect(x - w / 2, y, w, h);
+    ctx.fillStyle = COLORS.enemy; ctx.fillRect(x - w / 2, y + h * 0.78, w, h * 0.22);
+    ctx.beginPath(); ctx.ellipse(x, y, w / 2, h * 0.28, 0, 0, Math.PI * 2); ctx.fillStyle = COLORS.paper; ctx.fill(); ctx.stroke();
+  }
+
+  // ----- SCENE C: the surrender field -----
+  // Our line stands along the right of the road, the French along the left; the garrison marches down between them, lays
+  // its muskets on a pile in the field at the bottom and marches out again; then our line fires a running salute.
+  var C_IDLE = 8, C_WALK = 150, C_SIZES = [24, 22, 20, 18, 16, 15, 14, 13, 12, 11, 10, 9, 8], C_HARD = 7;
+  var C_SP = { inf: [0.62, 0.8], cav: [1.2, 0.9], art: [1.25, 0.92] };   // spacing across and along the line, x figure size
+  function initC() {
+    var A = end.data.army, S = end.C = { phase: 'form', t: 0, idle: 0, blocks: [], men: [], order: [], drag: null, H: 0, drops: 0,
+                                         pos: 0, pass: 0, wait: 0, touched: false, auto: false, smokes: [], smokeI: 0, settled: 0, cap: 0, capT: 0 };
+    for (var i = 0; i < typeIds.length; i++) if (A[typeIds[i]] > 0) S.blocks.push({ type: typeIds[i], n: A[typeIds[i]], placed: false, m0: 0 });
+    S.blocks.forEach(function (b, bi) { b.m0 = S.men.length; for (var k = 0; k < b.n; k++) S.men.push({ t: b.type, b: bi, x: 0, y: 0, hx: 0, hy: 0, lx: 0, ly: 0, fire: 0, i: S.men.length, walk: false }); });
+    for (i = 0; i < 44; i++) S.smokes.push({ x: 0, y: 0, t: 9, s: 10, d: 1.3, big: false, seed: i + 1 });
+    layoutC();
+    S.men.forEach(function (m) { m.x = m.hx; m.y = m.hy; });
+  }
+  // every position of the scene for this screen height (again if the window changes)
+  function layoutC() {
+    var S = end.C, i, k;
+    S.H = H; S.top = 112; S.bot = H - 196; S.L = S.bot - S.top;
+    // the figure size: the largest at which the whole army fits the right side of the road
+    var depthW = 122, size = C_SIZES[C_SIZES.length - 1];
+    for (i = 0; i < C_SIZES.length; i++) {
+      var tot = 0;
+      S.blocks.forEach(function (b) { var sp = C_SP[b.type], mx = Math.max(1, Math.floor(depthW / (sp[0] * C_SIZES[i]))); tot += Math.ceil(b.n / mx) * sp[1] * C_SIZES[i] + 6; });
+      if (tot <= S.L) { size = C_SIZES[i]; break; }
+    }
+    S.size = size;
+    // ranks: as shallow as the length of the road allows (one rank first, then the longest block doubles up)
+    S.blocks.forEach(function (b) { b.files = 1; });
+    for (var g = 0; g < 200; g++) {
+      var len = 0, big = null;
+      S.blocks.forEach(function (b) { b.len = Math.ceil(b.n / b.files) * C_SP[b.type][1] * size + 6; len += b.len; if ((b.files + 1) * C_SP[b.type][0] * size <= depthW && (!big || b.len > big.len)) big = b; });
+      if (len <= S.L || !big) break;
+      big.files++;
+    }
+    placeC();
+    // the three blocks waiting at the bottom: widths by the ground they need
+    var need = 0; S.blocks.forEach(function (b) { b.area = Math.sqrt(b.n) * C_SP[b.type][0] + 1.4; need += b.area; });
+    var x = 12, wTot = W - 24;
+    S.blocks.forEach(function (b) {
+      b.w = S.blocks.length === 1 ? 200 : wTot * b.area / need; b.x = S.blocks.length === 1 ? MID : x + b.w / 2; x += b.w;
+      var hs = size, sx = C_SP[b.type][0] * hs * 0.9, per = Math.max(1, Math.floor((b.w - 12) / sx)), rows = Math.ceil(b.n / per), ry = Math.min(hs * 0.72, 86 / rows);
+      b.y = H - 144; b.h = rows * ry;
+      for (k = 0; k < b.n; k++) {
+        var m = S.men[b.m0 + k], r = Math.floor(k / per), inR = Math.min(per, b.n - r * per);
+        m.hx = b.x + (k % per - (inR - 1) / 2) * sx; m.hy = b.y + r * ry;
+      }
+    });
+    // the French: ranks along the left, about the same size as ours (never tiny)
+    S.fsize = Math.max(12, Math.min(size, 20)); S.french = [];
+    var fr = S.fsize > 15 ? 2 : 3, fy = S.fsize * 0.86;
+    for (var yy = S.top + 8; yy < S.bot; yy += fy) for (k = 0; k < fr; k++) S.french.push(MID - 46 - k * S.fsize * 0.66, yy + (k % 2) * 2);
+    planC();
+  }
+  // where each man of ours stands on the right of the road, block after block in the order they were placed
+  function placeC() {
+    var S = end.C, len = 0, seq = S.order.slice();
+    S.blocks.forEach(function (b, i) { if (seq.indexOf(i) < 0) seq.push(i); });
+    seq.forEach(function (i) { len += S.blocks[i].len; });
+    var y = S.top + Math.max(0, (S.L - len) * 0.42) + S.size * 0.5;
+    seq.forEach(function (bi) {
+      var b = S.blocks[bi], sp = C_SP[b.type], x0 = MID + 40 + sp[0] * S.size / 2;
+      b.ly = y + b.len / 2;
+      for (var k = 0; k < b.n; k++) { var m = S.men[b.m0 + k]; m.lx = x0 + (k % b.files) * sp[0] * S.size; m.ly = y + Math.floor(k / b.files) * sp[1] * S.size; }
+      y += b.len;
+    });
+  }
+  // the garrison: every man's whole walk as timed points (seconds from "march"), so the scene has no state to go wrong
+  function planC() {
+    var S = end.C, R = S.red = [], RK = 14, v = 46, YH = S.bot + 2, r, f, rnd0 = srand(1781);
+    S.rsize = 15;
+    var T1 = (YH + 26) / v;   // the head reaches the bottom of the road
+    S.T1 = T1; S.T2 = T1 + 1.6;
+    var FY = H - 158, cols = 12, tIn = 0, seq = [];
+    for (r = 0; r < RK; r++) for (f = 0; f < 4; f++) {
+      if (r === 0 && (f === 0 || f === 3)) continue;
+      var kind = r === 0 ? 'drum' : r === 2 && (f === 1 || f === 2) ? 'colour' : 'man';
+      var x0 = MID + (f - 1.5) * 13, yS = -26 - r * 18, yHalt = YH - r * 18;
+      var m = { k: kind, i: r * 4 + f, wp: [0, x0, yS, T1, x0, yHalt], drop: 1e9, x: 0, y: 0, side: 1, walk: false, arms: true };
+      // off the road and into the field, the front ranks to the front
+      var q = R.length, row = 4 - Math.floor(q / cols), col = q % cols, fx = MID + (col - (cols - 1) / 2) * 19, fyy = FY + row * 17;
+      var t0 = S.T2 + r * 0.42, t1 = t0 + (r * 18 + 20) / 62, t2 = t1 + Math.max(0.3, Math.sqrt((fx - x0) * (fx - x0) + (fyy - YH - 20) * (fyy - YH - 20)) / 62);
+      m.wp.push(t0, x0, yHalt, t1, MID + (fx - MID) * 0.12, YH + 20, t2, fx, fyy);
+      m.fx = fx; m.fy = fyy; tIn = Math.max(tIn, t2); seq.push(m); R.push(m);
+    }
+    S.T3 = tIn + 0.5;
+    // in turn: step forward, ground arms, round the flank and back up the road. The first few throw them down (m.hard)
+    var PY = H - 52, last = 0, thrown = 0;
+    seq.sort(function (a, b) { return b.fy - a.fy || Math.abs(a.fx - MID) - Math.abs(b.fx - MID); });
+    seq.forEach(function (m, n) {
+      var t = S.T3 + n * 0.2, sd = m.fx < MID ? -1 : 1, px = MID + sd * (6 + rnd0() * 46), py = PY - 12 + rnd0() * 6, sv = 78, x = m.fx, y = m.fy;
+      function go(nx, ny, sp) { t += Math.max(0.05, Math.sqrt((nx - x) * (nx - x) + (ny - y) * (ny - y)) / sp); x = nx; y = ny; m.wp.push(t, x, y); }
+      m.wp.push(t, x, y); go(px, py, 52);
+      m.hard = m.k === 'man' && thrown < C_HARD; if (m.hard) thrown++;
+      m.drop = t + 0.18; m.px = px - sd * 4; m.py = PY + 4 - n * 0.16 + rnd0() * 8; m.pa = (rnd0() - 0.5) * (m.hard ? 2.6 : 1) + (rnd0() < 0.5 ? 0 : Math.PI);
+      t += 0.45; m.wp.push(t, x, y);
+      m.turn = t; go(MID + sd * 132, py - 6, sv); go(MID + sd * 132, YH + 22, sv); go(MID + sd * 14, YH - 4, sv); go(MID + sd * 14, -40, sv);
+      last = Math.max(last, t);
+    });
+    // the officer who led them out, mounted: he waits by the road and rides out last
+    R.push({ k: 'officer', i: 99, wp: [0, MID, 6, T1, MID, YH + 24, S.T2 + 0.6, MID, YH + 24, S.T2 + 1.8, MID - 52, YH + 14, last - 7.5, MID - 52, YH + 14, last - 6.4, MID, YH, last, MID, -40], drop: 1e9, turn: last - 7.5, x: 0, y: 0, side: 1, walk: false, arms: true });
+    S.T4 = last - 4.6;   // the salute may begin while the last files are leaving the road
+    S.Tend = last;
+    S.list = R.slice();
+  }
+  function walkAt(m, T) {
+    var w = m.wp, n = w.length, i = 3;
+    if (T <= w[0]) { m.x = w[1]; m.y = w[2]; m.walk = false; return; }
+    if (T >= w[n - 3]) { m.x = w[n - 2]; m.y = w[n - 1]; m.walk = false; return; }
+    while (i < n - 3 && w[i] < T) i += 3;
+    var a = w[i - 3], k = w[i] > a ? (T - a) / (w[i] - a) : 1;
+    m.x = w[i - 2] + (w[i + 1] - w[i - 2]) * k; m.y = w[i - 1] + (w[i + 2] - w[i - 1]) * k;
+    m.walk = Math.abs(w[i + 1] - w[i - 2]) + Math.abs(w[i + 2] - w[i - 1]) > 0.5;
+  }
+  function placeBlock(bi, y) {
+    var S = end.C, b = S.blocks[bi];
+    if (b.placed) S.order.splice(S.order.indexOf(bi), 1);
+    var at = S.order.length;
+    if (y !== undefined) for (at = 0; at < S.order.length; at++) if (y < S.blocks[S.order[at]].ly) break;
+    S.order.splice(at, 0, bi); b.placed = true;
+    placeC(); S.idle = 0;
+    sfx('tick');
+  }
+  function fallIn() { var S = end.C; S.blocks.forEach(function (b, i) { if (!b.placed) placeBlock(i); }); S.drag = null; }
+  function setC(phase) { var S = end.C; S.phase = phase; S.t = 0; }
+  function capC(n) { var S = end.C; if (S.cap === n) return; S.cap = n; S.capT = 0; }
+  function updateC(dt) {
+    var S = end.C, i, m;
+    if (S.H !== H) { layoutC(); if (S.phase !== 'form') S.men.forEach(function (q) { q.x = q.lx; q.y = q.ly; }); }
+    S.t += dt; S.capT += dt;
+    if (S.phase === 'form') {
+      var moving = 0, dg = S.drag;
+      for (i = 0; i < S.men.length; i++) {
+        m = S.men[i];
+        var b = S.blocks[m.b], tx = b.placed ? m.lx : m.hx, ty = b.placed ? m.ly : m.hy, held = dg && dg.b === m.b && dg.moved;
+        if (held) { tx = m.hx - b.x + dg.x; ty = m.hy - b.y + dg.y - 10; }
+        var dx = tx - m.x, dy = ty - m.y, d = Math.sqrt(dx * dx + dy * dy), sp = C_WALK * dt;
+        m.walk = d > 0.6 && !held;
+        if (d <= sp || held) { m.x = tx; m.y = ty; } else { m.x += dx / d * sp; m.y += dy / d * sp; moving++; }
+      }
+      if (!dg && end.t > 0.6) S.idle += dt;
+      if (S.idle > C_IDLE && S.order.length < S.blocks.length) fallIn();
+      S.settled = S.order.length === S.blocks.length && !moving && !dg ? S.settled + dt : 0;
+      if (S.settled > 0.9) {
+        S.men.forEach(function (q) { q.walk = false; });
+        S.fireOrder = S.men.slice().sort(function (a, c) { return a.ly - c.ly || a.lx - c.lx; });
+        setC('march'); capC(1); endCorps(0.7, 'two drums and the bass');
+      }
+    } else if (S.phase === 'march') {
+      if (S.t > S.T1 + 0.6 && S.cap < 2) capC(2);
+      if (S.t > S.T3 && S.cap < 3) capC(3);
+      var n = 0;
+      for (i = 0; i < S.red.length; i++) { m = S.red[i]; walkAt(m, S.t); m.arms = S.t < m.drop; m.side = S.t >= m.turn ? 0 : 1; if (!m.arms) n++; }
+      if (n > S.drops) { sfx(n <= C_HARD ? 'stamp' : 'tick', {}, 'ground'); S.drops = n; }
+      if (S.t >= S.T4) {
+        S.leave = S.t; setC('salute'); capC(4);
+        if (musicLive()) { MUSIC.stop({ atBarEnd: true, ending: 'cutoff' }); mlog('stop', 'drums, before the salute'); }
+      }
+    } else {
+      if (S.leave !== undefined) { S.leave += dt; for (i = 0; i < S.red.length; i++) walkAt(S.red[i], S.leave); if (S.leave > S.Tend) S.leave = undefined; }
+      for (i = 0; i < S.men.length; i++) if (S.men[i].fire > 0) S.men[i].fire -= dt;
+      for (i = 0; i < S.smokes.length; i++) if (S.smokes[i].t < 5) { S.smokes[i].t += dt; S.smokes[i].y -= dt * 7; S.smokes[i].x += dt * 3; }
+      if (S.phase === 'salute') {
+        if (end.hold) { S.touched = true; S.auto = false; S.wait = 0; } else S.wait += dt;
+        // untouched, or left alone for a while, it fires by itself
+        if (!end.hold && !S.auto && S.wait > (S.touched ? 4 : 5)) S.auto = true;
+        if (end.hold || S.auto) runFire(dt);
+      } else if (S.phase === 'clear') { if (S.t > 1.7) { setC('count'); sfx('stamp'); } }
+      else if (S.phase === 'count' && S.t > 6.5) nextScene();
+    }
+  }
+  // the running fire: down the line, back up, and down again, each figure in turn
+  function runFire(dt) {
+    var S = end.C, N = S.fireOrder.length, dur = Math.max(1.8, Math.min(3.6, 0.045 * N + 1.4)), p0 = S.pos, every = Math.max(1, Math.round(N / 36));
+    S.pos = Math.min(N, p0 + dt * N / dur);
+    for (var k = Math.ceil(p0); k < S.pos; k++) {
+      var m = S.fireOrder[S.pass % 2 ? N - 1 - k : k];
+      m.fire = 0.2;
+      if (m.t === 'art' || k % every === 0) {
+        var s = S.smokes[S.smokeI++ % S.smokes.length];
+        s.x = m.x + 2; s.y = m.y - S.size * (m.t === 'art' ? 0.5 : 0.95); s.big = m.t === 'art'; s.t = s.big ? 0 : -0.13; s.s = Math.max(13, S.size * (s.big ? 1.6 : 1.1));
+      }
+      if (m.t === 'art') sfx('cannon', { pan: 0.3 }, 'salutegun'); else sfx('musket', {}, 'salute');
+    }
+    if (S.pos >= N) { S.pass++; S.pos = 0; if (S.pass >= 3) { end.hold = false; setC('clear'); } }
+  }
+  function drawMen() {
+    var S = end.C, L = S.fireOrder, dp = devScale(), lod = ART.lodForSize(S.size), i;
+    if (S.phase === 'form') { L = S.sorted = S.sorted || S.men.slice(); L.sort(function (a, b) { return a.y - b.y; }); }
+    for (i = 0; i < L.length; i++) {
+      var m = L[i];
+      ART.sprite(ctx, m.t, m.x, m.y, S.size, { side: 0, lod: lod, pose: m.fire > 0 ? 'fire' : 'stand', frame: m.walk ? Math.floor(end.t * 6 + m.i * 0.37) % 2 : 0, dpr: dp });
+    }
+  }
+  var RM = { key: '', c: null };
+  function surrenderGround() {
+    var key = H.toFixed(2) + '@' + devScale();
+    if (RM.key !== key) {
+      var c = document.createElement('canvas'), sc = devScale(), i, r = srand(19), rb = end.C.bot + 26;
+      c.width = Math.round(W * sc); c.height = Math.round(H * sc);
+      var g = c.getContext('2d'); g.scale(sc, sc);
+      ART.paper(g, 0, 0, W, { h: H, dpr: sc, seed: 2, theme: 'yorktown' });
+      g.fillStyle = 'rgba(110,104,58,0.17)'; g.fillRect(0, 0, W, H);          // autumn grass
+      // the field at the bottom: trodden ground
+      g.fillStyle = 'rgba(227,209,169,0.75)'; g.beginPath(); g.ellipse(MID, H - 100, 168, 92, 0, 0, Math.PI * 2); g.fill();
+      // the road: bare earth, two ruts
+      g.fillStyle = COLORS.road; g.fillRect(MID - 33, 0, 66, rb);
+      g.strokeStyle = 'rgba(43,33,24,0.34)'; g.lineWidth = 1;
+      [-33, 33].forEach(function (dx) { g.beginPath(); for (var y = 0; y < rb; y += 9) { g.moveTo(MID + dx + (r() - 0.5) * 3, y); g.lineTo(MID + dx + (r() - 0.5) * 3, y + 6); } g.stroke(); });
+      g.strokeStyle = 'rgba(43,33,24,0.15)'; [-15, 15].forEach(function (dx) { g.beginPath(); g.moveTo(MID + dx, 0); for (var y = 0; y <= rb; y += 20) g.lineTo(MID + dx + (r() - 0.5) * 3, y); g.stroke(); });
+      g.strokeStyle = 'rgba(43,74,46,0.34)'; g.lineWidth = 0.8; g.beginPath();
+      for (i = 0; i < 150; i++) { var tx = r() * W, ty = r() * H; if (Math.abs(tx - MID) < 38 && ty < rb) continue; g.moveTo(tx - 2, ty - 2); g.lineTo(tx, ty); g.lineTo(tx + 0.6, ty - 3); }
+      g.stroke();
+      RM.key = key; RM.c = c;
+    }
+    ctx.drawImage(RM.c, 0, 0, W, H);
+  }
+  function drawC() {
+    var S = end.C, i, m, dp = devScale(), D = end.data;
+    if (S.H !== H) return;
+    surrenderGround();
+    // the pile of grounded arms
+    if (S.drops) {
+      if (S.drops > 6) { ctx.fillStyle = 'rgba(43,33,24,0.16)'; ctx.beginPath(); ctx.ellipse(MID, H - 46, 62, 13, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.lineCap = 'round';
+      for (i = 0; i < S.red.length; i++) {
+        m = S.red[i];
+        if (m.arms || m.k === 'drum' || m.k === 'officer') continue;
+        if (m.k === 'colour') { casedColour(ctx, m.px, m.py + 2, S.rsize * 0.9, m.px < MID ? 1.2 : -1.2); continue; }
+        // thrown down: it bounces and swings before it lies still; laid down: it is simply there
+        var age = S.phase === 'march' ? S.t - m.drop : 9, j = m.hard && age < 0.32 && !reduceMotion ? 1 - age / 0.32 : 0, pa = m.pa + j * 1.1, my = m.py - 11 * Math.abs(Math.sin(j * Math.PI * 1.5));
+        var ca = Math.cos(pa), sa = Math.sin(pa);
+        ctx.strokeStyle = COLORS.ink; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(m.px - ca * 9, my - sa * 9); ctx.lineTo(m.px + ca * 11, my + sa * 11); ctx.stroke();
+        ctx.strokeStyle = '#6A5136'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(m.px - ca * 9, my - sa * 9); ctx.lineTo(m.px - ca * 2, my - sa * 2); ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+    }
+    for (i = 0; i < S.french.length; i += 2) drawTint('french', S.french[i], S.french[i + 1], S.fsize, 0, 'stand', 0);
+    var forming = S.phase === 'form' && S.order.length < S.blocks.length;
+    if (forming) {
+      // where to stand: the empty side of the road
+      ctx.setLineDash([7, 5]); ctx.lineWidth = 2; ctx.strokeStyle = COLORS.good; ctx.globalAlpha = 0.45 + 0.35 * Math.sin(end.t * 4);
+      ctx.strokeRect(MID + 38, S.top - 6, W - MID - 44, S.L + 10); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    }
+    drawMen();
+    if (S.phase === 'march' || S.leave !== undefined) {
+      S.list.sort(function (a, b) { return a.y - b.y; });
+      for (i = 0; i < S.list.length; i++) {
+        m = S.list[i];
+        if (m.y < -34) continue;
+        var fr = m.walk ? Math.floor(end.t * 4 + m.i * 0.5) % 2 : 0, z = S.rsize;
+        if (m.k === 'officer') { ART.sprite(ctx, 'cav', m.x, m.y, z * 1.3, { side: 1, lod: 1, frame: fr, dpr: dp }); continue; }
+        if (m.side === 0) { drawTint('british', m.x, m.y, z, 0, 'crew', fr); continue; }
+        ART.sprite(ctx, 'inf', m.x, m.y, z, { side: 1, lod: 1, pose: m.k === 'man' && m.arms ? 'stand' : 'crew', frame: fr, dpr: dp });
+        if (m.k === 'drum') sideDrum(m.x, m.y + z * 0.06, z, true);
+        else if (m.k === 'colour' && m.arms) casedColour(ctx, m.x + z * 0.2, m.y, z, 0.06);
+      }
+    }
+    if (S.phase !== 'form' && S.phase !== 'march') for (i = 0; i < S.smokes.length; i++) {
+      var s = S.smokes[i];
+      if (s.t >= 0 && s.t < s.d) { if (s.big && s.t < 0.4 && ART.cannonBlast) ART.cannonBlast(ctx, s.x, s.y, s.s, { angle: -Math.PI / 2, t: s.t / 0.4, seed: s.seed }); else ART.smoke(ctx, s.x, s.y, s.s, { t: s.t / s.d, seed: s.seed }); }
+    }
+    if (forming) {
+      S.blocks.forEach(function (b, bi) {
+        if (b.placed || S.drag && S.drag.b === bi && S.drag.moved) return;
+        drawBadge(b.type, b.x - 13, b.y - 24, 20);
+        ctx.fillStyle = styleOf(b.type).onLight; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = font(20, 'num'); ctx.fillText(String(b.n), b.x + 1, b.y - 23);
+      });
+      button(MID - 75, H - 50, 150, 44, 'Fall in', 18, { kind: 'endFall' }, { fill: COLORS.good });
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = font(floorText(16), 'it'); outlinedText('Drag your soldiers to the right of the road', MID, H - 187, COLORS.ink);
+      if (!S.drag && !S.order.length && end.t > 1.2) { var b0 = S.blocks[0]; ghostHand(b0.x, b0.y + 12, MID + 100, S.top + S.L * 0.5, end.t - 1.2); }
+    }
+    // the captions
+    var caps = etext('surrender.captions', ['[caption 1]', '[caption 2]', '[caption 3]']), cap = '';
+    if (S.cap === 0) cap = etext('surrender.formCaption', '[form caption]');
+    else if (S.cap <= 3) cap = caps[S.cap - 1] || '';
+    else if (S.phase === 'salute') cap = etext('surrender.saluteCaption', '[salute caption]');
+    if (cap) endCaption(cap, 8, 6, W - 78, S.cap === 0 ? end.t : S.capT);
+    if (S.phase === 'salute') {
+      var hy = H - 112, done = (S.pass + S.pos / S.fireOrder.length) / 3, firing = end.hold || S.auto, rr = 37 + (firing ? 0 : 2.5 * Math.sin(end.t * 5));
+      ctx.fillStyle = firing ? COLORS.good : COLORS.paper; ctx.beginPath(); ctx.arc(MID, hy, rr, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = COLORS.ink; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = COLORS.ochre; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(MID, hy, 45, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * done); ctx.stroke();
+      ctx.fillStyle = firing ? COLORS.bg : COLORS.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      fitText(end.hold ? 'Fire' : 'Hold', MID, hy + 1, 60, 24, 'sc', 14);
+    } else if (S.phase === 'count') {
+      var who = etext('surrender.endLine', '{standing} of {raised}').replace('{standing}', (D.approx ? 'About ' : '') + D.stand).replace('{raised}', String(D.raised));
+      var f = floorText(23), ls = [who];
+      ctx.font = font(f, 'num'); while (f > floorText(18) && ctx.measureText(who).width > W - 60) { f--; ctx.font = font(f, 'num'); }
+      if (ctx.measureText(who).width > W - 60) ls = wrapText(who, W - 60, f, 'num');
+      var ph = ls.length * f * 1.25 + 58, py = H - 40 - ph;
+      ctx.globalAlpha = Math.min(1, S.t / 0.35); sheet(16, py, W - 32, ph);
+      ctx.fillStyle = COLORS.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      drawLines(ls, MID, py + 20 + f * 0.5, f, 'num', f * 1.25);
+      armyRow(D.army, MID, py + ph - 24, 17, null);
+      ctx.globalAlpha = 1;
+    }
+    endVeil(1 - end.t / 0.6);
+    endTabs(false);
+  }
+
+  // ----- SCENE D: two years more (the campaign map, three dated lines, one closing line) -----
+  function initD() {
+    var L = etext('years.lines', [1, 2, 3].map(function (i) { return { date: '[date ' + i + ']', text: '[line ' + i + ']', lat: 38 + i, lon: -76 }; }));
+    var S = end.D = { i: -1, t: 0, L: L, dur: [] };
+    L.forEach(function (x, i) { S.dur.push(Math.max(4.2, 1.4 + String(x.text).length * 0.045) + (i === L.length - 1 ? 1.4 : 0)); });
+    S.dur.push(Math.max(4.4, 1.4 + String(etext('years.closing', '')).length * 0.045));
+  }
+  function stepD() {
+    var S = end.D;
+    S.i++; S.t = 0;
+    if (S.i > S.L.length) { nextScene(); return; }
+    if (S.i < S.L.length) { if (musicLive()) { MUSIC.accent(S.i === S.L.length - 1 ? 'ruff' : 'flam', { level: 0.55 }); mlog('accent', 'year ' + (S.i + 1)); } else sfx('tick'); }
+  }
+  function updateD(dt) { var S = end.D; S.t += dt; if (S.i < 0 ? S.t > 1.1 : S.t > S.dur[S.i]) stepD(); }
+  function drawD() {
+    var S = end.D, i, panel = 132, mh = Math.max(H - panel, Math.round(W / 0.6 * 0.88)), D = end.data, AP = ART.MAP_PLACES || {};
+    if (ART.mapBase) ART.mapBase(ctx, 0, 0, W, mh, { cartouche: false }); else mapBase(0, 0, W, mh);   // no title: it says 1775-1781
+    D.rows.forEach(function (R) { var p = AP[R.id]; if (p) ART.vignette(ctx, R.id, p.x * W - 12, p.y * mh - 12, 24, 24, { ring: 'single', won: true }); });
+    for (i = 0; i <= Math.min(S.i, S.L.length - 1); i++) {
+      var uv = ART.mapUV(S.L[i].lat, S.L[i].lon), x = Math.max(12, Math.min(W - 12, uv[0] * W)), y = Math.max(12, Math.min(mh - 12, uv[1] * mh)), now = i === S.i;
+      var k = now && !reduceMotion ? Math.min(1, S.t / 0.25) : 1, r = 6 + (1 - k) * 8, pl = S.L[i].place;
+      // a small ink cross in a ring, like a surveyor's mark; the one being told is ringed in ochre
+      ctx.globalAlpha = k; ctx.fillStyle = now ? '#F3E2B8' : COLORS.paper; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = COLORS.ink; ctx.lineWidth = 1.6; ctx.stroke(); ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(x - r * 0.55, y - r * 0.55); ctx.lineTo(x + r * 0.55, y + r * 0.55); ctx.moveTo(x + r * 0.55, y - r * 0.55); ctx.lineTo(x - r * 0.55, y + r * 0.55); ctx.stroke();
+      if (now) { ctx.strokeStyle = COLORS.ochre; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 11 + 1.5 * Math.sin(end.t * 3.5), 0, Math.PI * 2); ctx.stroke(); }
+      if (pl) { ctx.font = font(floorText(14), 'sc'); ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; var tw = ctx.measureText(pl).width; outlinedText(pl, x + 16 + tw < W - 4 ? x + 16 : x - 16 - tw, y + 1, now ? COLORS.ink : COLORS.muted); }
+      ctx.globalAlpha = 1;
+    }
+    var py = H - panel;
+    ART.paper(ctx, 0, py, W, { h: panel, dpr: devScale(), seed: 14, vignette: false });
+    doubleRule(8, W - 8, py + 3);
+    if (S.i >= 0) {
+      var closing = S.i >= S.L.length, f = floorText(18), lh = Math.round(f * 1.25), ls = evenWrap(closing ? etext('years.closing', '[years closing]') : S.L[S.i].text, W - 36, f, 'it');
+      var yy = py + 10 + (panel - 10 - (closing ? 0 : 28) - ls.length * lh) / 2;
+      ctx.globalAlpha = Math.min(1, S.t / 0.4); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if (!closing) { ctx.fillStyle = COLORS.enemy; fitText(S.L[S.i].date, MID, yy + 11, W - 30, 22, 'num', floorText(13)); yy += 28; }
+      ctx.fillStyle = COLORS.ink; drawLines(ls, MID, yy + lh / 2, f, 'it', lh);
+      ctx.globalAlpha = 1;
+    }
+    endVeil(1 - end.t / 0.6);
+    endTabs(false);
+  }
+
+  // ----- SCENE E: the road home (the first street, no gates, no enemy) -----
+  // The march view with its own clock: `z` is the distance walked in camera depth. Eight boards hang over the street; under
+  // each, that campaign's share of the men turns off into the lanes left and right, and the corps loses players.
+  var E_V = 0.29, E_FIRST = 2.75, E_GAP = 2.62, E_SIDE = 0.95, E_STOP = 4.2;   // depth per second; the boards; the side lane's depth; the halt
+  // the corps after each board: [intensity, volume]; after the last one the fife is alone (soloFife)
+  var E_CORPS = [[0.85, 1], [0.7, 1], [0.5, 1], [0.3, 1], [0.3, 0.85], [0, 0.95], [0, 0.8]];
+  function initE() {
+    var D = end.data, A = D.army, S = end.E = { z: 0, v: E_V, passed: 0, men: [], left: { inf: A.inf, cav: A.cav, art: A.art }, shown: { inf: A.inf, cav: A.cav, art: A.art },
+                                                t: 0, out: -1, boards: [], level: 1, vol: 1, solo: false, trio: 0 };
+    armyX = targetX = MID; STREET.scroll = 0;
+    // who leaves where: shares by the soldiers each campaign raised
+    var tot = 0, cum = 0; D.rows.forEach(function (R) { tot += Math.max(1, R.raised); });
+    S.keep = D.rows.map(function (R, i) { cum += Math.max(1, R.raised); return i === D.rows.length - 1 ? 0 : Math.round(D.stand * (1 - cum / tot)); });
+    var F = armyForm(A);
+    S.half = F.half; S.front = 0.3;
+    F.slots.forEach(function (s) { S.front = Math.max(S.front, s.d + 0.13); });
+    F.slots.forEach(function (s, i) { S.men.push({ t: s.t, xw: s.xw, d: s.d, tx: s.xw, td: s.d, i: i, out: -1 }); });
+    D.rows.forEach(function () { S.boards.push(null); });
+  }
+  // the street with a lane opening on each side, a little ahead of the column (drawn once)
+  var EL = { key: '', c: null };
+  function homeLayer() {
+    var cam = streetCam(), key = STREET.camKey + '@' + dpr + '@' + cssW;
+    if (EL.key === key) return EL.c;
+    var c = document.createElement('canvas'), i;
+    c.width = canvas.width; c.height = canvas.height;
+    var g = c.getContext('2d'); g.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
+    var endZ = (STREET.dA + DEPTH_MAX) * cam.dz, dN = STREET.dA + E_SIDE - 0.28, dF = STREET.dA + E_SIDE + 0.42, zA = dN * cam.dz, zB = dF * cam.dz;
+    ART.hall(g, cam, { z0: endZ + 1.5, h: 1.55 });
+    var items = streetPlan(1, endZ).filter(function (it) {
+      if (it.z > endZ + 1) return false;
+      if (it.t === 'house') return it.z + it.o.h * ART.building.aspect(it.o.kind) < zA || it.z > zB;
+      return it.t === 'fence' ? it.zB < zA || it.zA > zB : it.z < zA || it.z > zB;
+    });
+    // the two lanes: bare earth from the street to the edge of the picture
+    [-1, 1].forEach(function (sd) {
+      var p = [cam.pt(sd * 1.0, dN, 0), cam.pt(sd * 5, dN, 0), cam.pt(sd * 5, dF, 0), cam.pt(sd * 1.0, dF, 0)];
+      g.beginPath(); p.forEach(function (q, j) { if (j) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); g.fillStyle = COLORS.road; g.fill();
+      g.strokeStyle = 'rgba(43,33,24,0.4)'; g.lineWidth = 1; g.beginPath(); g.moveTo(p[0][0], p[0][1]); g.lineTo(p[1][0], p[1][1]); g.moveTo(p[2][0], p[2][1]); g.lineTo(p[3][0], p[3][1]); g.stroke();
+    });
+    for (i = 0; i < items.length; i++) if (items[i].t === 'house') ART.houseShadow(g, cam, items[i].o);
+    items.sort(function (a, b) { return b.z - a.z; });
+    items.forEach(function (it) { if (it.t === 'house') ART.house(g, cam, it.o); else if (it.t === 'fence') ART.fence(g, cam, it.sd, it.x, it.zA, it.zB); else ART.tree(g, cam, it.X, it.z, it.r); });
+    EL.key = key; EL.c = c;
+    return c;
+  }
+  // a campaign's board, drawn once at its largest and scaled with the distance
+  var BW = 252, BH = 112;
+  function homeBoard(R) {
+    var sc = devScale(), c = document.createElement('canvas'); c.width = Math.ceil(BW * sc); c.height = Math.ceil(BH * sc);
+    var g = c.getContext('2d'), keep = ctx; g.scale(sc, sc);
+    ctx = g;   // the drawing helpers write to ctx
+    try {
+      ctx.fillStyle = COLORS.ink; ctx.fillRect(0, 0, BW, BH);
+      ctx.fillStyle = COLORS.paper; ctx.fillRect(4, 4, BW - 8, BH - 8);
+      ctx.strokeStyle = COLORS.ink; ctx.lineWidth = 1; ctx.strokeRect(7.5, 7.5, BW - 15, BH - 15);
+      if (ART.vignette) ART.vignette(ctx, R.id, 14, (BH - 70) / 2, 70, 70, { ring: 'single' });
+      var x = 94, w = BW - x - 14, u = R.up ? LOGIC.upgradeById(DATA, R.up) : null, y = u ? 28 : 40;
+      ctx.fillStyle = COLORS.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      fitText(R.c.short || R.c.name, x, y, w, 25, 'sc', 14);
+      fitText(R.known ? 'raised ' + R.raised + ' \u00b7 fell ' + R.fell : 'no figures kept', x, y + 27, w, 19, R.known ? 'num' : 'it', 12);
+      if (u) { upgradeIcon(R.up, x + 13, y + 55, 26); ctx.fillStyle = COLORS.good; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; fitText(u.name, x + 31, y + 56, w - 31, 17, 'it', 11); }
+    } finally { ctx = keep; }
+    return c;
+  }
+  function closeRanks() {
+    var S = end.E, n = { inf: 0, cav: 0, art: 0 }, by = { inf: [], cav: [], art: [] };
+    S.men.forEach(function (m) { if (m.out < 0) { n[m.t]++; by[m.t].push(m); } });
+    var F = armyForm(n); S.half = F.half;
+    // the soldiers left take the nearest places of the smaller formation, front to back
+    ['inf', 'cav', 'art'].forEach(function (t) {
+      var sl = F.slots.filter(function (s) { return s.t === t; });
+      by[t].sort(function (a, b) { return b.td - a.td || a.tx - b.tx; });
+      by[t].forEach(function (m, i) { if (sl[i]) { m.tx = sl[i].xw; m.td = sl[i].d; } });
+    });
+  }
+  function passBoard(k) {
+    var S = end.E, D = end.data, keep = S.keep[k], go = S.left.inf + S.left.cav + S.left.art - keep, i;
+    // the counts: one at a time from the type with the largest share still marching
+    for (i = 0; i < go; i++) { var ty = null, bv = -1; typeIds.forEach(function (t) { var v = S.left[t] / Math.max(1, D.army[t]); if (S.left[t] > 0 && v > bv) { bv = v; ty = t; } }); if (ty) S.left[ty]--; }
+    // the figures drawn: in proportion, by type, the rear and the outer files first
+    var nth = 0;
+    typeIds.forEach(function (t) {
+      var all = 0, L = S.men.filter(function (m) { if (m.t === t) all++; return m.out < 0 && m.t === t; });
+      var want = S.left[t] ? Math.max(1, Math.round(all * S.left[t] / Math.max(1, D.army[t]))) : 0;
+      L.sort(function (a, b) { return a.td - b.td || Math.abs(b.tx) - Math.abs(a.tx); });
+      for (var q = 0; q < L.length - want; q++) { var m = L[q]; m.sd = m.tx < -0.001 || (Math.abs(m.tx) < 0.001 && nth % 2) ? -1 : 1; m.out = S.t + 0.13 * nth++; }
+    });
+    closeRanks();
+    S.passed = k + 1;
+    if (k === S.boards.length - 1) { S.out = S.t; soloFife(); }
+    else { var K = E_CORPS[Math.min(k, E_CORPS.length - 1)]; endCorps(K[0], 'board ' + (k + 1), K[1]); }
+  }
+  function updateE(dt) {
+    var S = end.E, i, k = Math.min(1, dt * 1.6);
+    S.t += dt;
+    // after the last board the men turn off, the column slows, and the colour party walks on alone
+    if (S.out >= 0) S.v = E_V * Math.max(0, Math.min(1, (S.out + E_STOP - S.t) / 1.2));
+    S.z += S.v * dt; STREET.scroll += S.v * dt;
+    armyX += (targetX - armyX) * Math.min(1, dt * 14);
+    if (S.passed < S.boards.length && S.z >= E_FIRST + S.passed * E_GAP) passBoard(S.passed);
+    typeIds.forEach(function (t) { if (S.shown[t] > S.left[t]) S.shown[t] = Math.max(S.left[t], S.shown[t] - dt * Math.max(6, (S.shown[t] - S.left[t]) * 1.6)); });
+    for (i = 0; i < S.men.length; i++) { var m = S.men[i]; if (m.out < 0) { m.xw += (m.tx - m.xw) * k; m.d += (m.td - m.d) * k; } }
+    var lead = 0.3; for (i = 0; i < S.men.length; i++) if (S.men[i].out < 0) lead = Math.max(lead, S.men[i].d + 0.13);
+    S.front += (lead - S.front) * k;
+    if (S.out >= 0) {
+      var u = S.t - S.out - E_STOP;
+      S.trio = Math.max(0, Math.min(1, u / 8.5));
+      if (u > 13.2) nextScene();
+    }
+  }
+  function endClock() {
+    if (musicLive() && mus.state === 'endE') { var p = MUSIC.position(); if (p.playing && p.bar >= 0) return (p.bar * p.beatsPerBar + p.beat + p.phase) / 2; }
+    return end.t * 0.9;
+  }
+  var EF = [], EP = [];   // the figures of the frame, far to near (objects reused from EP)
+  function putFig(xw, d, t, k, i, walk) { var j = EF.length, o = EP[j] || (EP[j] = {}); o.x = xw; o.d = d; o.t = t; o.k = k; o.i = i; o.w = walk; EF.push(o); }
+  function drawE() {
+    var S = end.E, cam = streetCam(), D = end.data, i, k, dA = STREET.dA, dp = devScale(), clock = endClock();
+    ART.paper(ctx, 0, 0, W, { h: H, dpr: dpr * cssW / W, seed: 4, vignette: false });
+    ART.street(ctx, 0, 0, W, { h: H, cam: cam, scroll: STREET.scroll, far: 30, fence: false });
+    ctx.drawImage(homeLayer(), 0, 0, W, H);
+    // the figures: the column, those turning off, and the colour party at the head
+    var lim = 1.0 - Math.max(S.half, 0.3), cx = Math.max(-lim, Math.min(lim, xwOf(armyX))), walking = S.v > 0.02;
+    EF.length = 0;
+    for (i = 0; i < S.men.length; i++) {
+      var m = S.men[i];
+      if (m.out < 0 || S.t < m.out) { putFig(cx + m.xw, dA + m.d, m.t, '', m.i, walking); continue; }
+      // up the street to the mouth of the lane, then along it and out of the picture
+      if (m.sx === undefined) { m.sx = cx + m.xw; m.sd0 = m.d; }
+      var a = S.t - m.out, t1 = 2.1 + (m.i % 5) * 0.12, dd = E_SIDE + ((m.i % 4) - 1.5) * 0.07, x, d;
+      if (a < t1) { k = a / t1; x = m.sx + (m.sd * 1.08 - m.sx) * k * k; d = m.sd0 + (dd - m.sd0) * (1 - (1 - k) * (1 - k)); }
+      else { x = m.sd * (1.08 + (a - t1) * 0.55); d = dd; }
+      if (Math.abs(x) <= 2.6) putFig(x, dA + d, m.t, '', m.i, true);
+    }
+    var ez = S.trio * S.trio * (3 - 2 * S.trio), walkT = walking || (S.trio > 0 && S.trio < 1), dT = dA + S.front + ez * 2.0, tx = cx * (1 - ez);
+    putFig(tx - 0.17, dT, 'inf', 'drum', 71, walkT); putFig(tx, dT + 0.05, 'inf', 'colour', 72, walkT); putFig(tx + 0.17, dT, 'inf', 'fife', 73, walkT);
+    EF.sort(function (p, q) { return q.d - p.d; });
+    // the boards, far to near, on a beam across the street; everybody passes underneath
+    for (k = S.boards.length - 1; k >= 0; k--) {
+      var bd = dA + 0.1 + (E_FIRST + k * E_GAP - S.z);
+      if (bd < dA - 0.3 || bd > dA + 3.5) continue;
+      if (!S.boards[k]) S.boards[k] = homeBoard(D.rows[k]);
+      var p = cam.pt(0, bd, 1.3), s = p[2], bw = 1.94 * cam.half * s, bh = bw * BH / BW, L0 = cam.pt(-1.32, bd, 0), L1 = cam.pt(-1.32, bd, 1.92), R0 = cam.pt(1.32, bd, 0), R1 = cam.pt(1.32, bd, 1.92);
+      ctx.globalAlpha = bd < dA + 0.08 ? Math.max(0, (bd - dA + 0.12) / 0.2) : Math.min(1, (dA + 3.5 - bd) / 0.5);
+      ctx.strokeStyle = COLORS.ink; ctx.lineCap = 'round';
+      ctx.lineWidth = Math.max(1.4, 9 * s); ctx.beginPath(); ctx.moveTo(L0[0], L0[1]); ctx.lineTo(L1[0], L1[1]); ctx.moveTo(R0[0], R0[1]); ctx.lineTo(R1[0], R1[1]); ctx.stroke();
+      ctx.lineWidth = Math.max(1.4, 7 * s); ctx.beginPath(); ctx.moveTo(L1[0] - 6 * s, L1[1]); ctx.lineTo(R1[0] + 6 * s, R1[1]); ctx.stroke();
+      ctx.lineWidth = Math.max(1, 2.5 * s); ctx.beginPath(); ctx.moveTo(p[0] - bw * 0.36, L1[1]); ctx.lineTo(p[0] - bw * 0.36, p[1] - bh / 2); ctx.moveTo(p[0] + bw * 0.36, L1[1]); ctx.lineTo(p[0] + bw * 0.36, p[1] - bh / 2); ctx.stroke();
+      ctx.drawImage(S.boards[k], p[0] - bw / 2, p[1] - bh / 2, bw, bh);
+      ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+    }
+    for (i = 0; i < EF.length; i++) {
+      var o = EF[i], q = cam.pt(o.x, o.d, 0), size = Math.max(8, Math.round(0.2 * cam.half * q[2] * (o.t === 'art' ? 1.05 : 1))), yy = q[1] - size * 0.48;
+      if (q[0] < -20 || q[0] > W + 20) continue;
+      if (o.k === 'colour') casedColour(ctx, q[0] + size * 0.12, yy - size * 0.05, size, 0.04);
+      ART.sprite(ctx, o.t, q[0], yy, size, { side: 0, lod: Math.min(o.k ? 1 : 2, ART.lodForSize(size)), pose: o.k ? 'crew' : 'stand', frame: o.w ? ((Math.floor(clock * 4 + o.i * 0.5) % 2) + 2) % 2 : 0, dpr: dp });
+      if (o.k === 'drum') sideDrum(q[0] - size * 0.2, yy + size * 0.06, size, false);
+      else if (o.k === 'fife') { ctx.strokeStyle = COLORS.ink; ctx.lineWidth = Math.max(1.3, size * 0.07); ctx.beginPath(); ctx.moveTo(q[0] + size * 0.04, yy - size * 0.2); ctx.lineTo(q[0] + size * 0.48, yy - size * 0.25); ctx.stroke(); }
+    }
+    // the strip at the top: who is still marching
+    ART.paper(ctx, 0, 0, W, { h: 50, dpr: dp, seed: 9, vignette: false }); doubleRule(0, W, 45);
+    armyRow({ inf: Math.ceil(S.shown.inf), cav: Math.ceil(S.shown.cav), art: Math.ceil(S.shown.art) }, 122, 24, 18, null);
+    if (S.t < 7.2) endCaption(etext('home.opening', '[home opening]'), 10, 56, W - 20, S.t - 0.5, (7.2 - S.t) / 0.5);
+    if (S.out >= 0 && S.t > S.out + 4) endCaption(etext('home.closing', '[home closing]'), 10, 56, W - 20, S.t - S.out - 4);
+    if (S.out >= 0) endVeil((S.t - S.out - E_STOP - 11) / 2);
+    endVeil(1 - end.t / 0.6);
+    endTabs(true);
+  }
+
+  // ----- SHEET B: the regimental record -----
+  var NAME_SKIP = { Tidewater: 1 };   // the historian: possibly a later usage, so not offered
+  function regNames(n, not) {
+    var P = etext('record.nameParts', { first: ['[Name 1]', '[Name 2]', '[Name 3]', '[Name 4]', '[Name 5]'], second: ['Regiment'] }), F = P.first.filter(function (x) { return !NAME_SKIP[x]; }), out = [], used = {}, g = 0;
+    while (out.length < n && g++ < 300) {
+      var a = F[Math.floor(Math.random() * F.length)], s = 'The ' + a + ' ' + P.second[Math.floor(Math.random() * P.second.length)];
+      if (used[a] || s === not) continue;    // four different counties to choose from
+      used[a] = 1; out.push(s);
+    }
+    return out;
+  }
+  function initB() {
+    var D = end.data, fresh = !D.name, S = end.B = { names: regNames(4, D.name), pick: false, note: '', noteT: 0, openAt: -1 };
+    if (fresh) { D.name = S.names[0]; S.openAt = 1.1; } else S.names[0] = D.name;   // the first time, the choice opens by itself
+    if (D.keep) {
+      progress.regName = D.name; progress.endingSeen = true;
+      if (!progress.warWonAt && !progress.enteredAt) progress.enteredAt = todayStr();
+      saveProgress();
+    }
+    resetView('ending');
+    sfx('stamp');
+  }
+  function setRegName(s) { var D = end.data; D.name = s; if (D.keep) { progress.regName = s; saveProgress(); } }
+  function endingAction(a) {
+    var S = end && end.B, k = a.kind;
+    if (k === 'endFall') { if (end.scene === 'C') fallIn(); return; }
+    if (!S || end.scene !== 'B') return;
+    if (k === 'endPick') { S.pick = true; S.openAt = -1; sfx('rustle'); newPhase(); }
+    else if (k === 'endName') { setRegName(S.names[a.index]); S.pick = false; sfx('stamp'); newPhase(); }
+    else if (k === 'endReroll') { S.names = regNames(4, end.data.name); sfx('tick'); }
+    else if (k === 'endPickClose') { S.pick = false; newPhase(); }
+    else if (k === 'endShare') shareRecord();
+    else if (k === 'endAgain') { startScene('C'); sfx('rustle'); }
+    else if (k === 'map') { end = null; if (mapOpen()) openMap(); else { setScreen('title'); musicTo('title'); } }
+  }
+  function recordDate() {
+    if (!end.data.keep) return 'The war was won on ' + dateWords(todayStr());
+    return progress.warWonAt ? 'The war was won on ' + dateWords(progress.warWonAt) : 'Entered in the book on ' + dateWords(progress.enteredAt || todayStr());
+  }
+  function hardestLine() { var w = end.data.worst; return w ? 'Hardest campaign: ' + (w.c.short || w.c.name) + ', where ' + w.fell + ' of ' + w.raised + ' fell' : ''; }
+  function shareText() {
+    var D = end.data;
+    return 'Fife & Powder: the war is won.\n' + D.name + '\n' + D.won + ' of ' + D.rows.length + ' campaigns won. ' + D.raised + ' raised, ' + D.fell + ' fell, ' + (D.approx ? 'about ' : '') + D.stand + ' standing at Yorktown.\n' +
+           (hardestLine() ? hardestLine() + '.\n' : '') + recordDate() + '.';
+  }
+  // Share: the phone's own sheet, else the clipboard, else "take a screenshot". Every step may be refused in a frame.
+  function shareRecord() {
+    var txt = shareText(), S = end.B;
+    function say(s) { if (end && end.B === S) { S.note = s; S.noteT = end.t; } }
+    function oldCopy() {
+      var ok = false;
+      try {
+        var ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0';
+        document.body.appendChild(ta); ta.select(); ok = !!(document.execCommand && document.execCommand('copy')); document.body.removeChild(ta);
+      } catch (err) { ok = false; }
+      say(ok ? 'Copied. Paste it anywhere' : 'Take a screenshot to keep it');
+    }
+    function copy() {
+      try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(function () { say('Copied. Paste it anywhere'); }, oldCopy); return; } } catch (err) { /* next */ }
+      oldCopy();
+    }
+    try {
+      if (navigator.share) { var p = navigator.share({ title: 'Fife & Powder', text: txt }); if (p && p.then) { p.then(null, function (e) { if (!e || e.name !== 'AbortError') copy(); }); return; } }
+    } catch (err) { /* next */ }
+    copy();
+  }
+  // measured: these sizes shrink to the text floors until the sheet and its buttons fit; then it scrolls
+  var REC_LEVELS = [{ title: 27, name: 25, body: 17, row: 32, icon: 28, dev: 58, gap: 9, med: 28 }, { title: 25, name: 23, body: 16, row: 28, icon: 25, dev: 46, gap: 7, med: 26 },
+                    { title: 23, name: 21, body: 15, row: 25, icon: 22, dev: 34, gap: 5, med: 23 }, { title: 20, name: 18, body: 13, row: 21, icon: 19, dev: 0, gap: 3, med: 20 }, { title: 18, name: 16, body: 11, row: 18, icon: 17, dev: 0, gap: 2, med: 18 }];
+  function recordLayout() {
+    var D = end.data, L = null, pw = W - 12, tw = pw - 32, btn = 58;
+    for (var i = 0; i < REC_LEVELS.length; i++) {
+      var v = REC_LEVELS[i], bf = floorText(v.body), row = Math.max(v.row, bf * 1.28), y = 18;
+      L = { v: v, bf: bf, row: row, pw: pw, tw: tw, tf: Math.max(v.title, cssToLogical(MIN_TITLE)), nf: Math.max(v.name, cssToLogical(MIN_TITLE)) };
+      L.yT = y + L.tf / 2; y += L.tf + 4 + v.gap;                      // the title band
+      L.yR0 = y; y += 6 + v.gap;
+      L.yD = y + v.dev / 2; y += v.dev + (v.dev ? 4 : 0);              // the device
+      L.yN = y + L.nf / 2; y += L.nf + v.gap + 4;                      // the name
+      L.hf = Math.max(floorText(11), bf - 3); L.yH = y + L.hf / 2; y += L.hf + 3;   // column heads
+      L.yRows = y; y += row * D.rows.length + v.gap;
+      L.yR1 = y; y += 7 + v.gap;
+      L.yTot = y + bf / 2; y += bf * 1.3; L.ySt = y + bf / 2; y += bf * 1.3;
+      L.worst = hardestLine(); L.yW = y + bf / 2; y += L.worst ? bf * 1.3 : 0;
+      if (D.medals.length) { y += v.gap / 2; L.yM = y + v.med / 2; y += v.med + 6 + v.gap / 2; }
+      L.yR2 = y + v.gap / 2; y += 3 + v.gap;
+      L.yDate = y + bf / 2; y += bf * 1.3; L.close = evenWrap(etext('record.closing', '[record closing]'), tw, bf, 'it'); L.yC = y + bf / 2; y += L.close.length * bf * 1.25;
+      L.h = y + 8 - 6; L.total = L.h + 6 + btn;
+      if (L.total <= H) break;
+    }
+    // room to spare (a tall phone): the rows breathe, then the sheet sits in the middle
+    var add = Math.min(10, Math.max(0, H - L.total) / D.rows.length * 0.8), dy = add * D.rows.length;
+    L.row += add; ['yR1', 'yTot', 'ySt', 'yW', 'yM', 'yR2', 'yDate', 'yC'].forEach(function (k) { if (L[k] !== undefined) L[k] += dy; }); L.h += dy; L.total += dy;
+    L.off = Math.max(0, (H - L.total) / 2);
+    return L;
+  }
+  function drawB() {
+    var S = end.B, D = end.data, L = recordLayout(), v = L.v, px = 6, pw = L.pw, i, bf = L.bf, fl = floorText(11);
+    if (S.openAt >= 0 && end.t > S.openAt && !S.pick) { S.pick = true; S.openAt = -1; newPhase(); }
     ART.paper(ctx, 0, 0, W, { h: H, dpr: devScale(), seed: 21 });
-    var C = campaigns(), pw = W - 24, px = 12, rowH = Math.max(24, floorText(15) * 1.6), bodyF = floorText(15);
-    var intro = wrapText('Cornwallis surrendered at Yorktown on 19 October 1781. Two years later the Treaty of Paris ended the war.', pw - 36, bodyF, 'it');
-    var ups = progress.upgrades, upRows = Math.max(1, Math.ceil(ups.length / 8));
-    var ph = 30 + 46 + intro.length * bodyF * 1.3 + 16 + C.length * rowH + 16 + 60 + 26 + upRows * 34 + 20 + 64;
-    var view = scrollBegin('ending', 0, H, ph + 16, COLORS.paper);
-    var py = Math.max(8, (H - ph) / 2), y = py + 36, i, raised = 0, fell = 0, won = 0;
-    sheet(px, py, pw, ph);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = COLORS.good; fitText('The War is Won', MID, y, pw - 30, 38, 'sc', cssToLogical(MIN_TITLE));
-    y += 30;
-    ctx.fillStyle = COLORS.ink; ctx.textBaseline = 'top';
-    drawLines(intro, MID, y, bodyF, 'it', Math.round(bodyF * 1.3));
-    y += intro.length * Math.round(bodyF * 1.3) + 6;
-    doubleRule(px + 18, px + pw - 18, y); y += 10;
-    // the regiment's record: every campaign, won or not, with the figures of its winning run
-    ctx.textBaseline = 'middle';
-    for (i = 0; i < C.length; i++) {
-      var c = C[i], r = progress.record[c.id], w0 = isWon(c.id), cy = y + rowH / 2;
-      if (w0) won++;
-      if (r) { raised += r.raised; fell += r.fell; }
-      if (w0) drawMatchup('good', px + 30, cy, 16, 1); else { ctx.fillStyle = COLORS.muted; ctx.textAlign = 'center'; ctx.font = font(15, 'num'); ctx.fillText('\u2014', px + 30, cy); }
-      ctx.textAlign = 'left'; ctx.fillStyle = w0 ? COLORS.ink : COLORS.muted;
-      ctx.font = font(floorText(13), 'num');
-      var fig = r ? r.raised + ' raised, ' + r.fell + ' fell' : '';
-      var fw = fig ? ctx.measureText(fig).width + 10 : 0;
-      fitText(c.short || c.name, px + 46, cy + 1, pw - 64 - fw, floorText(16), false, floorText(12));
-      if (fig) { ctx.textAlign = 'right'; ctx.fillStyle = COLORS.muted; fitText(fig, px + pw - 16, cy + 1, fw, floorText(13), 'num', floorText(11)); }
-      if (i < C.length - 1) { ctx.fillStyle = 'rgba(43,33,24,0.15)'; ctx.fillRect(px + 22, y + rowH, pw - 44, 1); }
-      y += rowH;
+    var view = scrollBegin('ending', 0, H, L.total, COLORS.bg);
+    ctx.save(); ctx.translate(0, L.off);
+    var hb0 = hitboxes.length;
+    sheet(px, 6, pw, L.h);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = COLORS.ink;
+    fitText(etext('record.title', '[record title]'), MID, L.yT + 3, L.tw - 8, L.tf, 'sc', cssToLogical(MIN_TITLE));
+    doubleRule(px + 20, px + pw - 20, L.yR0 + 2);
+    if (v.dev) {
+      // the device: the regiment's colours cased, crossed behind a drum, on an engraved ground
+      ctx.strokeStyle = 'rgba(43,33,24,0.55)'; ctx.lineWidth = 0.9; ctx.beginPath();
+      for (i = 0; i < 6; i++) { var hy = L.yD + (i - 2.5) * v.dev * 0.13, hw = 92 - Math.abs(i - 2.5) * 16; ctx.moveTo(MID - 58 - hw * 0.8, hy); ctx.lineTo(MID - 66, hy); ctx.moveTo(MID + 66, hy); ctx.lineTo(MID + 58 + hw * 0.8, hy); }
+      ctx.stroke();
+      var cs = v.dev * 0.66;
+      casedColour(ctx, MID - cs * 0.2, L.yD + cs * 0.5, cs, 1.02); casedColour(ctx, MID + cs * 0.2, L.yD + cs * 0.5, cs, -1.02);
+      if (ART.modeIcon) ART.modeIcon(ctx, 'quick-battle', MID, L.yD + v.dev * 0.12, v.dev * 0.72);
     }
-    y += 6; doubleRule(px + 18, px + pw - 18, y); y += 22;
-    ctx.textAlign = 'center'; ctx.fillStyle = COLORS.ink;
-    fitText('Campaigns won: ' + won + ' of ' + C.length, MID, y, pw - 30, 19, 'num', 12); y += 26;
-    fitText('Soldiers raised ' + raised + ' \u00b7 lost ' + fell, MID, y, pw - 30, 17, 'num', 11); y += 30;
-    ctx.fillStyle = COLORS.good; ctx.font = font(floorText(13), 'sc');
-    ctx.fillText('Upgrades kept: ' + ups.length, MID, y); y += 22;
-    var step = Math.min(38, (pw - 30) / Math.max(1, Math.min(8, ups.length)));
-    for (i = 0; i < ups.length; i++) {
-      var row = Math.floor(i / 8), inRow = Math.min(8, ups.length - row * 8), col = i % 8;
-      upgradeIcon(ups[i], MID + (col - (inRow - 1) / 2) * step, y + row * 34, Math.min(28, step - 6));
+    ctx.fillStyle = COLORS.good; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    fitText(D.name, MID, L.yN + 1, L.tw - 6, L.nf, false, fl);
+    // the eight campaigns, in the order they were won
+    var xF = px + pw - 30 - v.icon - 8, xRa = xF - Math.max(46, bf * 2.9), xN = px + 18 + v.icon + 8;
+    ctx.fillStyle = COLORS.muted; ctx.font = font(L.hf, 'sc'); ctx.textAlign = 'right';
+    ctx.fillText('raised', xRa, L.yH); ctx.fillText('fell', xF, L.yH); ctx.textAlign = 'center'; ctx.fillText('kept', px + pw - 24 - v.icon / 2, L.yH);
+    for (i = 0; i < D.rows.length; i++) {
+      var R = D.rows[i], y = L.yRows + i * L.row, cy = y + L.row / 2;
+      ctx.fillStyle = 'rgba(43,33,24,0.2)'; ctx.fillRect(px + 18, y, pw - 36, 0.8);
+      if (ART.vignette) ART.vignette(ctx, R.id, px + 18, cy - v.icon / 2, v.icon, v.icon, { ring: 'single' });
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = COLORS.ink; ctx.font = font(bf);
+      var nm = R.c.short || R.c.name, nw = ctx.measureText(nm).width, rw = xRa - bf * 1.9 - xN, yf = Math.max(fl, bf - 3);
+      ctx.font = font(yf, 'num'); var both = nw + ctx.measureText(R.c.years).width + 6 <= rw;
+      fitText(nm, xN, cy + 1, both ? nw + 1 : rw, bf, false, fl);
+      if (both) { ctx.fillStyle = COLORS.muted; ctx.font = font(yf, 'num'); ctx.fillText(R.c.years, xN + nw + 6, cy + 1); }
+      ctx.textAlign = 'right'; ctx.font = font(bf, 'num'); ctx.fillStyle = COLORS.ink; ctx.fillText(R.known ? String(R.raised) : '\u2014', xRa, cy + 1);
+      ctx.fillStyle = COLORS.enemy; ctx.fillText(R.known ? String(R.fell) : '\u2014', xF, cy + 1);
+      if (R.up) upgradeIcon(R.up, px + pw - 24 - v.icon / 2, cy, v.icon);
     }
-    y += upRows * 34 + 10;
-    button(px + 40, y, pw - 80, 48, 'Campaign map', 18, { kind: 'map' }, { fill: COLORS.enemy });
+    doubleRule(px + 18, px + pw - 18, L.yR1);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = COLORS.ink;
+    fitText('Campaigns won ' + D.won + ' of ' + D.rows.length + ' \u00b7 raised ' + D.raised + ' \u00b7 fell ' + D.fell, MID, L.yTot, L.tw, bf, 'num', fl);
+    ctx.fillStyle = COLORS.good; fitText('Standing at Yorktown: ' + (D.approx ? 'about ' : '') + D.stand, MID, L.ySt, L.tw, bf, 'num', fl);
+    if (L.worst) { ctx.fillStyle = COLORS.ink; fitText(L.worst, MID, L.yW, L.tw, bf, 'num', fl); }
+    for (i = 0; i < D.medals.length; i++) ART.battleIcon(ctx, D.medals[i].id, MID + (i - (D.medals.length - 1) / 2) * (v.med + 9) - v.med / 2, L.yM - v.med / 2 - 1, v.med, v.med, { medal: D.medals[i].m });
+    ctx.fillStyle = 'rgba(43,33,24,0.55)'; ctx.fillRect(MID - 46, L.yR2, 92, 1);
+    ctx.fillStyle = COLORS.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    fitText(recordDate() + (D.sample ? ' (sample)' : ''), MID, L.yDate, L.tw, bf, 'num', fl);
+    drawLines(L.close, MID, L.yC, bf, 'it', bf * 1.25);
+    // under the sheet
+    var by = L.h + 6 + 9;
+    if (S.note && end.t - S.noteT < 5) { paperBox(6, by, W - 12, 44, { stroke: COLORS.good, lw: 2 }); ctx.fillStyle = COLORS.good; fitText(S.note, MID, by + 23, W - 30, 19, 'it', fl); }
+    else {
+      var bx = 6, BT = [['Name', 62, 'endPick', COLORS.good], ['Share', 66, 'endShare', styleOf('inf').fill], ['Watch again', 98, 'endAgain', COLORS.muted], ['Campaign map', 107, 'map', COLORS.enemy]];
+      for (i = 0; i < BT.length; i++) { button(bx, by, BT[i][1], 44, BT[i][0], 13, { kind: BT[i][2] }, { fill: BT[i][3] }); bx += BT[i][1] + 5; }
+    }
+    ctx.restore();
+    for (i = hb0; i < hitboxes.length; i++) hitboxes[i].y += L.off;
     scrollEnd(view);
+    if (S.pick) drawNamePick();
+    endVeil(1 - end.t / 0.7);
+  }
+  function drawNamePick() {
+    var S = end.B, pw = W - 32, px = 16, rh = 48, ph = 54 + 4 * (rh + 6) + 62, py = Math.max(6, (H - ph) / 2), i;
+    dim(); hitboxes = []; activeView = null;
+    sheet(px, py, pw, ph);
+    ctx.fillStyle = COLORS.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    fitText('Name your regiment', MID, py + 30, pw - 30, 25, 'sc', cssToLogical(MIN_TITLE));
+    for (i = 0; i < S.names.length; i++) {
+      var y = py + 52 + i * (rh + 6), on = S.names[i] === end.data.name;
+      paperBox(px + 14, y, pw - 28, rh, { stroke: on ? COLORS.good : COLORS.ink, lw: on ? 3 : 1.5, fill: on ? '#E4EADB' : COLORS.paper });
+      ctx.fillStyle = on ? COLORS.good : COLORS.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      fitText(S.names[i], MID, y + rh / 2 + 1, pw - 46, 20, false, floorText(11));
+      hitboxes.push({ x: px + 14, y: y, w: pw - 28, h: rh, action: { kind: 'endName', index: i } });
+    }
+    var by = py + ph - 58, bw = (pw - 34) / 2;
+    button(px + 14, by, bw, 44, 'Another four', 14, { kind: 'endReroll' }, { fill: COLORS.muted });
+    button(px + 20 + bw, by, bw, 44, 'Keep it', 14, { kind: 'endPickClose' }, { fill: COLORS.good });
+  }
+
+  function drawEnding() {
+    if (!end) return;
+    if (end.scene === 'C') drawC(); else if (end.scene === 'D') drawD(); else if (end.scene === 'E') drawE(); else drawB();
+  }
+
+  // ----- the ending's fingers: returns true when the touch belongs to the scene -----
+  function endDown(pt, id, hb) {
+    if (!end) return false;
+    if (hb && hb.action.kind === 'endSkip') { end.skipDown = performance.now(); return false; }
+    if (hb || end.scene !== 'C') return false;
+    var S = end.C;
+    if (S.phase === 'form') {
+      var best = -1;
+      S.blocks.forEach(function (b, i) {
+        var bx = b.placed ? MID + 100 : b.x, by = b.placed ? b.ly : b.y + b.h / 2, hw = b.placed ? 72 : Math.max(26, b.w / 2), hh = b.placed ? b.len / 2 : Math.max(40, b.h / 2 + 30);
+        if (Math.abs(pt.x - bx) <= hw && Math.abs(pt.y - by) <= hh) best = i;
+      });
+      if (best >= 0) { S.drag = { id: id, b: best, x: pt.x, y: pt.y, x0: pt.x, y0: pt.y, moved: false }; S.idle = 0; return true; }
+    } else if (S.phase === 'salute') { end.hold = true; end.holdId = id; return true; }
+    return false;
+  }
+  function endMove(pt, id) {
+    if (!end) return false;
+    if (end.hold && end.holdId === id) return true;
+    var g = end.scene === 'C' ? end.C.drag : null;
+    if (!g || g.id !== id) return false;
+    g.x = pt.x; g.y = pt.y; end.C.idle = 0;
+    if (Math.abs(pt.x - g.x0) + Math.abs(pt.y - g.y0) > 10) g.moved = true;
+    return true;
+  }
+  function endUp(pt, id, cancel) {
+    if (!end) return false;
+    if (end.hold && end.holdId === id) { end.hold = false; return true; }
+    var S = end.scene === 'C' ? end.C : null, g = S && S.drag;
+    if (!g || g.id !== id) return false;
+    S.drag = null;
+    if (cancel || S.phase !== 'form') return true;
+    // generous: a tap, or any drop up the field, falls in there; only a drop back home does not
+    if (!g.moved) { if (!S.blocks[g.b].placed) placeBlock(g.b); }
+    else if (g.y < H - 170 || (g.x > MID + 30 && g.y < H - 130)) placeBlock(g.b, g.y);
+    return true;
+  }
+  function endTap(a) {
+    if (a) { endingAction(a); return; }
+    if (end.scene === 'D') stepD();
+    else if (end.scene === 'C' && end.C.phase === 'count' && end.C.t > 0.8) nextScene();
+    else if (end.scene === 'B' && end.B.pick) { end.B.pick = false; newPhase(); }
+  }
+
+  // ----- the ending's music: drums only on the field, taps on the map, the corps thinning on the road, then silence -----
+  function endCorps(I, why, vol) {
+    if (end.scene === 'E') { end.E.level = I; end.E.vol = vol === undefined ? 1 : vol; }
+    if (!musicLive()) return;
+    MUSIC.setIntensity(I); mlog('corps', why + ': ' + I);
+    if (vol !== undefined && MUS.volume) MUSIC.setVolume((MUS.volume.march || 0.45) * vol);
+  }
+  function soloFife() {
+    end.E.solo = true;
+    if (!musicLive()) return;
+    MUSIC.play('roadToBoston', corpsOpts({ tempo: 100, fifes: 1, snares: 0, bass: false, startStrain: 'B', loop: false, ending: 'none' })); mlog('play', 'one fife alone, B strain');
+  }
+  function endMusic(st, resume) {
+    if (st === 'endC') {
+      var ph = end && end.C ? end.C.phase : 'form';
+      if (ph !== 'form' && ph !== 'march') { musicChange(null, 'fade'); return; }
+      musicChange(function () { mvol('lineup'); MUSIC.duck(0); MUSIC.cadence('street24', corpsOpts({ tempo: 66, snares: ph === 'march' ? 2 : 1, bass: ph === 'march', loop: true })); mlog('play', 'drums only, street24 @66'); }, 'fade');
+    } else if (st === 'endE') {
+      if (resume && end.E.solo) { musicChange(null, 'fade'); return; }
+      musicChange(function () {
+        mvol('march'); MUSIC.duck(0);
+        MUSIC.play('roadToBoston', corpsOpts({ tempo: 104, intro: resume ? 'none' : 'rolloff', intensity: end.E.level, maxFifes: 4, loop: true })); mlog('play', 'roadToBoston'); mlog('intensity', end.E.level);
+      }, 'fade');
+    } else musicChange(null, 'fade');   // the map and the record: silence (the map's drum taps are accents)
   }
   function drawUpgradeInfo(id) {
     var u = LOGIC.upgradeById(DATA, id);
@@ -5538,7 +6479,7 @@
     var bh = 44, gap = H < 560 ? 4 : 6, head = floorText(14), x = 10, w = W - 20, cw = (w - gap) / 2;
     var nPlaces = (campOf(dev.camp).stages || DATA._base.stages).length;
     var h = 50 + head + 8 + Math.ceil(C.length / 2) * (bh + gap) + head + 8 + (bh + gap) + head + 8 + Math.ceil(U.length / 2) * (bh + gap) +
-            head + 8 + (bh + gap) + (bh + gap) + 20 + 56 + 16;
+            head + 8 + (bh + gap) + (bh + gap) + 20 + 56 + 16 + head + 14 + (bh + gap) * 2;
     var view = scrollBegin('dev', 0, H, h, COLORS.bg);
     ctx.fillStyle = COLORS.enemy; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     fitText('Dev mode', 14, 24, W - 80, 26, 'sc', cssToLogical(MIN_TITLE));
@@ -5576,6 +6517,12 @@
     fitText(dev.note || 'A dev start never saves a win', MID, y + 9, w, floorText(13), 'it', floorText(11));
     y += 20;
     button(x + 30, y, w - 60, 52, 'Start: ' + campName(dev.camp) + ', ' + (dev.at + 1), 16, { kind: 'devStart' }, { fill: COLORS.enemy });
+    // the ending, without winning Yorktown: this save's numbers, or sample ones if the war is not won in it
+    y += 58;
+    headLine('The ending' + (progress.warWon ? '' : ' (sample figures)'));
+    button(x, y, w, bh, 'Play the ending', 16, { kind: 'devEnd', index: 0 }, { fill: COLORS.good });
+    y += bh + gap;
+    for (i = 0; i < 4; i++) button(x + i * ((w - gap * 3) / 4 + gap), y, (w - gap * 3) / 4, bh, ['Surrender', 'Two years', 'Road home', 'Record'][i], 12, { kind: 'devEnd', index: i + 1 }, { fill: COLORS.muted });
     scrollEnd(view);
   }
 
@@ -5593,8 +6540,13 @@
     doubleRule(20, W - 20, H * 0.11 + 56);
     ctx.fillStyle = COLORS.ink;
     ctx.font = font(20, 'it');
-    ctx.fillText('Steer through gates to gather troops.', W / 2, H * 0.25);
-    ctx.fillText('Then form your line and fight.', W / 2, H * 0.25 + 28);
+    if (progress.warWon) {
+      ctx.fillStyle = COLORS.good; ctx.font = font(24, 'sc'); ctx.fillText('The war is won', W / 2, H * 0.25 - 2);
+      if (progress.regName) { ctx.fillStyle = COLORS.ink; fitText(progress.regName, W / 2, H * 0.25 + 27, W - 40, 20, 'it', 12); }
+    } else {
+      ctx.fillText('Steer through gates to gather troops.', W / 2, H * 0.25);
+      ctx.fillText('Then form your line and fight.', W / 2, H * 0.25 + 28);
+    }
     drawTriangle(W / 2, H * 0.52, 90, 58, true);
     ctx.fillStyle = COLORS.ink;
     ctx.textAlign = 'center';
@@ -5830,6 +6782,17 @@
     window.__fpCampaign = function (id, at, ups) { if (ups) { dev.upgrades = ups.slice(); newRun(id, at || 0, true); } else newRun(id, at || 0, false); return DATA.campaign ? DATA.campaign.id : null; };
     window.__fpProgress = function (obj) { if (obj !== undefined) { progress = cleanProgress(obj || {}); saveProgress(); } return JSON.parse(JSON.stringify(progress)); };
     window.__fpScreen = function (s) { if (s === 'map') openMap(); else if (s === 'dev') openDev(); else if (s === 'upgrade') openUpgradePick(curCamp); else if (s === 'title') setScreen('title'); else if (s === 'ending') openEnding(); return screen; };
+    // the ending: a scene ('C' surrender field, 'D' two years, 'E' road home, 'B' record) with opts { army, sample, rec, name,
+    // medals }; without opts, this save's numbers
+    window.__fpEnding = function (scene, opts) { openEnding(opts || null, scene || 'C'); return end.scene; };
+    window.__fpEnd = function () {
+      if (!end) return null;
+      var C = end.C, E = end.E, D = end.D, X = end.data;
+      return { scene: end.scene, t: end.t, screen: screen, stand: X.stand, raised: X.raised, fell: X.fell, approx: X.approx, sample: X.sample, name: X.name, army: X.army, rows: X.rows.map(function (r) { return [r.id, r.raised, r.fell, r.up]; }),
+               C: C ? { phase: C.phase, t: C.t, placed: C.order.length, size: C.size, drops: C.drops, pass: C.pass, pos: C.pos, cap: C.cap, T: [C.T1, C.T2, C.T3, C.T4, C.Tend], blocks: C.blocks.map(function (b) { return [b.type, b.x, b.y + b.h / 2]; }) } : null,
+               D: D ? { i: D.i } : null, E: E ? { passed: E.passed, z: E.z, left: E.left, keep: E.keep, level: E.level, solo: E.solo, trio: E.trio } : null,
+               B: end.B ? { pick: end.B.pick, note: end.B.note, names: end.B.names, total: end.scene === 'B' ? recordLayout().total : 0, H: H } : null };
+    };
     window.__fpStorage = function () { return storageOK; };
     // Quick Play: 'sheet' | 'battle' (opts: size, diff, fog, ups, strip) | 'historic' (opts.id) | 'hist' (the list) |
     // 'skirm' (the set-up) | 'skirmish' (opts: camp, place, kinds { trade: true, ... }, ups)

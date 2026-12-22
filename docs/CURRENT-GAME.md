@@ -107,3 +107,33 @@ The report waits for a tap and the line-up never starts by itself in Quick Play.
   Saratoga 4 98%, Saratoga 6 28%, Stony Point 3 100%, Marion 4 100%, Cowpens 5 41%, Yorktown 2 100%, Yorktown 6 11%
   (late tier-2 / Yorktown places are hard without the battle upgrades a campaign player would have).
   Williamsburg and Boston `node tools/bot.js 300 person` identical to before (23%, 25%).
+
+## Update 2026-12-22: the ending (branch `ending`, BRIEF-ending.md)
+Yorktown victory report -> "The war is won" -> C surrender field -> D two years more -> E road home -> B record -> map. It
+replaces the old "The War is Won" sheet. All of it is one block in game.js ("THE ENDING"), screen `ending`, state `end`
+{ scene, data, C, D, E, B }; no battle rule, bot or data number changed. Every line of history is
+game/src/ending-text.js (FP_ENDING), used as written; "Tidewater" is skipped in the name roll (the historian's flag).
+- Way out: a "Skip" tab on every scene (next scene; twice within a second, or held 0.6 s, straight to the record).
+  Untouched, everything runs by itself: about 79 s + 23 s + 90 s to the record.
+- C: the player's exact army stands at the bottom; drag (or tap) each block to the right of the road, "Fall in", or 8 s
+  untouched. Figure size and ranks are fitted to the army (9 to 311 checked). The garrison (54 men on foot and a mounted officer; every
+  walk is a list of timed points, planC) marches down, grounds arms (the first seven muskets are thrown down, the rest laid)
+  and leaves. Hold to fire: three passes of a running fire; release pauses; it fires by itself after 5 s (4 s after a pause).
+  Ends on "{standing} of the {raised} you raised stand here."
+- D: the map with all eight won, three dated marks (FP_ART.mapUV), one closing line; a tap moves on.
+- E: the first street with a lane opened on each side; one board per campaign, in the order the player won them: icon, raised,
+  fell, the upgrade kept after it. Under each, men turn off in proportion to that campaign's raised soldiers; the counts at the
+  top run down to 0; drummer, fifer and colour-bearer walk on to the Capitol. Steering works and changes nothing.
+- B: fits 320x480 to 390x844 without scrolling (measured levels, then it would scroll). The name choice opens by itself the
+  first time (a default is already set); "Name" reopens it. Share: navigator.share, else clipboard, else "Take a
+  screenshot to keep it".
+- Music (states endC, endD, endE, endB): drums only (street24 at 66) in C, stopped before the salute; drum taps in D; Road to
+  Boston from the full corps down in E (intensity 1, .85, .7, .5, .3, .3, 0, 0), one fife alone after the last board, silence.
+- Saved (added only): finale, warWonAt, enteredAt, regName, endingSeen, wonOrder, after { campaign: upgrade }. Saves from
+  before: order of wins and which upgrade followed which win are read off the key order of `won` / `picked` / `upgrades`; the
+  army standing is Yorktown's raised minus fell in a typical mix, shown as "about N"; the date line reads "Entered in the
+  book on" the day the record is first opened (the real date is unknown). Winning Yorktown again stores the exact army.
+- Map: "The ending" (pulses until seen). Title: "The war is won" and the regiment's name. Dev sheet: "Play the ending" and
+  each scene alone (sample figures if the war is not won in this save; nothing saved). Hooks: __fpEnding(scene, opts), __fpEnd().
+- Stand-ins drawn in the game until the art kit has them: white-coated French infantry and unarmed redcoats from behind
+  (recoloured sprites), cased colours, side drum, fife, the campaign boards on a beam, the surrender field ground.

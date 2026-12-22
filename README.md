@@ -9,7 +9,7 @@ with no assets, so it can be published as a Claude artifact or hosted anywhere.
 
 | Folder | What is in it |
 | --- | --- |
-| `game/` | The game: `src/data.js` (tuning, streets, music settings, Historic Battles numbers, Skirmish starting armies), `src/logic.js` (rules and battle simulation, Quick Battle armies), `src/game.js` (drawing, input, sound), `src/history.js` (Town Crier items), `src/campaign-history.js` and `src/historic-battles.js` (the history agent's text), `build.py` |
+| `game/` | The game: `src/data.js` (tuning, streets, music settings, Historic Battles numbers, Skirmish starting armies), `src/logic.js` (rules and battle simulation, Quick Battle armies), `src/game.js` (drawing, input, sound), `src/history.js` (Town Crier items), `src/campaign-history.js`, `src/historic-battles.js` and `src/ending-text.js` (the history agent's text), `build.py` |
 | `art/` | The art kit `assets.js` (global `FP_ART`: figures, icons, gates, effects), the art direction notes and the asset sheet |
 | `music/` | `tunes.js` (period tunes and drum parts), `music.js` (the fife-and-drum engine, global `FP_MUSIC`), research notes, a listening test page |
 | `tools/` | `bot.js`: plays the rules without a browser to check balance; `quick-bot.js`: the same for Quick Play; `skirmish-data.sh`: rebuilds the Skirmish starting armies |
@@ -23,7 +23,7 @@ cd game && python3 build.py      # writes game/dist/index.html (committed, ready
 ```
 
 Open `game/dist/index.html` in a browser, ideally at phone size. Adding `#test` to the URL enables test hooks
-(`window.__fpJump`, `window.__fpState()`, `window.__fpMusic()`, `window.__fpQuick(mode, opts)`).
+(`window.__fpJump`, `window.__fpState()`, `window.__fpMusic()`, `window.__fpQuick(mode, opts)`, `window.__fpEnding(scene, opts)`).
 
 ## Check
 
@@ -48,7 +48,11 @@ cd music && python3 build-test.py   # builds the listening page to music/dist/in
 - Eight campaigns on the map. Early tier: Boston (trade gates), Trenton and Princeton (risk gates), Saratoga
   (multiplier gates), any order. Tier 2 opens when all three are won: Stony Point (rally gates), Marion in the swamps
   (muster gates), Cowpens and the Carolinas (militia gates). Yorktown opens when tier 2 is won and ends the game with
-  a whole-war Victory sheet. Winning a campaign adds its gate kind to every other campaign (never Williamsburg).
+  the ending (below). Winning a campaign adds its gate kind to every other campaign (never Williamsburg).
+- The ending (after Yorktown, about three minutes untouched): the surrender field (form your line, hold to fire the salute),
+  two years more (three dates on the map), the road home (Williamsburg again, the men and the music thinning out), and
+  the regimental record sheet (name, figures, Share). Skip on every scene; "The ending" on the map replays it; the title
+  shows the war is won. To see it without winning: Dev sheet, "Play the ending".
 - Upgrades: one of three kept for good after each first win; tier-2 and Yorktown enemies carry upgrades of their own
   from the same list, shown beside their line.
 - Quick Play (title, always; small link on the map): Quick Battle (a random fair battle, straight to the line-up),

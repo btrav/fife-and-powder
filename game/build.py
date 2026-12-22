@@ -12,7 +12,7 @@ MUSIC = root.parent / "music"
 EXTERNAL = {"assets.js": ART, "tunes.js": MUSIC / "tunes.js", "music.js": MUSIC / "music.js"}
 html = (src / "index.html").read_text(encoding="utf-8")
 
-OPTIONAL = {"campaign-history.js", "historic-battles.js"}   # the history agent's file: inlined when it exists, else the tag is dropped
+OPTIONAL = {"campaign-history.js", "historic-battles.js", "ending-text.js"}   # the history agent's files: inlined when they exist, else the tag is dropped
 
 def inline(m):
     name = m.group(1)
